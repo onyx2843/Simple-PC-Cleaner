@@ -1,9 +1,8 @@
-<img width="128" height="128" alt="app-6" src="https://github.com/user-attachments/assets/06a030b2-6b06-4f68-82cd-cba8dbbd915e" />
+<img width="128" height="128" alt="06bed565-fb72-403d-9d18-62d13ad5b864-5" src="https://github.com/user-attachments/assets/34b24a16-5fe2-47ee-852e-2592cf505eab" />
 
 # Simple PC Cleaner
 
-<img width="940" height="540" alt="SimplePCCleaner" src="https://github.com/user-attachments/assets/ab377fe5-f25b-4894-ad3a-30e1a6687e76" />
-
+<img width="940" height="540" alt="SimplePCCleaner" src="https://github.com/user-attachments/assets/4e0654e2-9363-4aa8-beb1-b911f7f30dd1" />
 
 Simple PC Cleaner is an app that removes junk files and frees up RAM to help your PC run better. Written in Visual Basic with Visual Studio 2012 with the help of AI-assistant [Claude](https://github.com/Claude).
 
