@@ -13,7 +13,7 @@ Simple PC Cleaner is an app that removes junk files and frees up RAM to help you
 ## Features
 
 - **Scan and Remove junk files:** clear out files you no longer need.
-- **Clean RAM button:** clean memory whenever you want.
+- **Free up RAM button:** Free up RAM whenever you want.
 - **Automatic cleaning by usage:** clean when RAM use goes above a percentage you choose.
 - **Automatic cleaning by time:** clean every set number of minutes.
 - **Settings tab:** set your own values and apply them.
