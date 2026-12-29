@@ -32,9 +32,9 @@ Partial Class Form1
         Me.pnlRamTile = New System.Windows.Forms.Panel()
         Me.lblPercent = New System.Windows.Forms.Label()
         Me.lblRam = New System.Windows.Forms.Label()
-        Me.lblFilesHead = New System.Windows.Forms.Label()
+        Me.grpItems = New System.Windows.Forms.GroupBox()
         Me.flpItems = New System.Windows.Forms.FlowLayoutPanel()
-        Me.lblActivityHead = New System.Windows.Forms.Label()
+        Me.grpActivity = New System.Windows.Forms.GroupBox()
         Me.txtLog = New System.Windows.Forms.TextBox()
         Me.pnlSettings = New System.Windows.Forms.Panel()
         Me.grpMemory = New System.Windows.Forms.GroupBox()
@@ -84,6 +84,8 @@ Partial Class Form1
         Me.pnlSide.SuspendLayout()
         Me.pnlCleaner.SuspendLayout()
         Me.pnlRamTile.SuspendLayout()
+        Me.grpItems.SuspendLayout()
+        Me.grpActivity.SuspendLayout()
         Me.pnlSettings.SuspendLayout()
         Me.grpMemory.SuspendLayout()
         CType(Me.numAbove, System.ComponentModel.ISupportInitialize).BeginInit()
@@ -144,10 +146,8 @@ Partial Class Form1
         Me.pnlCleaner.Controls.Add(Me.btnScan)
         Me.pnlCleaner.Controls.Add(Me.btnClean)
         Me.pnlCleaner.Controls.Add(Me.btnRam)
-        Me.pnlCleaner.Controls.Add(Me.lblFilesHead)
-        Me.pnlCleaner.Controls.Add(Me.flpItems)
-        Me.pnlCleaner.Controls.Add(Me.lblActivityHead)
-        Me.pnlCleaner.Controls.Add(Me.txtLog)
+        Me.pnlCleaner.Controls.Add(Me.grpItems)
+        Me.pnlCleaner.Controls.Add(Me.grpActivity)
         Me.pnlCleaner.Location = New System.Drawing.Point(160, 76)
         Me.pnlCleaner.Name = "pnlCleaner"
         Me.pnlCleaner.Size = New System.Drawing.Size(760, 416)
@@ -183,31 +183,38 @@ Partial Class Form1
         Me.lblRam.TabIndex = 9
         Me.lblRam.Text = "RAM in use"
         '
-        'lblFilesHead
+        'grpItems
         '
-        Me.lblFilesHead.Font = New System.Drawing.Font("Segoe UI Light", 16.0!)
-        Me.lblFilesHead.Location = New System.Drawing.Point(36, 168)
-        Me.lblFilesHead.Name = "lblFilesHead"
-        Me.lblFilesHead.Size = New System.Drawing.Size(320, 32)
-        Me.lblFilesHead.TabIndex = 14
-        Me.lblFilesHead.Text = "temporary files"
+        Me.grpItems.Controls.Add(Me.flpItems)
+        Me.grpItems.Font = New System.Drawing.Font("Segoe UI", 11.0!)
+        Me.grpItems.Location = New System.Drawing.Point(34, 166)
+        Me.grpItems.Name = "grpItems"
+        Me.grpItems.Size = New System.Drawing.Size(428, 242)
+        Me.grpItems.TabIndex = 14
+        Me.grpItems.TabStop = False
+        Me.grpItems.Text = "Items to Clean"
         '
         'flpItems
         '
+        Me.flpItems.AutoScroll = True
         Me.flpItems.FlowDirection = System.Windows.Forms.FlowDirection.TopDown
-        Me.flpItems.Location = New System.Drawing.Point(40, 204)
+        Me.flpItems.Font = New System.Drawing.Font("Segoe UI", 9.0!)
+        Me.flpItems.Location = New System.Drawing.Point(6, 38)
         Me.flpItems.Name = "flpItems"
-        Me.flpItems.Size = New System.Drawing.Size(320, 196)
+        Me.flpItems.Size = New System.Drawing.Size(420, 196)
         Me.flpItems.TabIndex = 15
+        Me.flpItems.WrapContents = False
         '
-        'lblActivityHead
+        'grpActivity
         '
-        Me.lblActivityHead.Font = New System.Drawing.Font("Segoe UI Light", 16.0!)
-        Me.lblActivityHead.Location = New System.Drawing.Point(378, 168)
-        Me.lblActivityHead.Name = "lblActivityHead"
-        Me.lblActivityHead.Size = New System.Drawing.Size(320, 32)
-        Me.lblActivityHead.TabIndex = 16
-        Me.lblActivityHead.Text = "activity"
+        Me.grpActivity.Controls.Add(Me.txtLog)
+        Me.grpActivity.Font = New System.Drawing.Font("Segoe UI", 11.0!)
+        Me.grpActivity.Location = New System.Drawing.Point(468, 166)
+        Me.grpActivity.Name = "grpActivity"
+        Me.grpActivity.Size = New System.Drawing.Size(258, 242)
+        Me.grpActivity.TabIndex = 16
+        Me.grpActivity.TabStop = False
+        Me.grpActivity.Text = "Activity"
         '
         'txtLog
         '
@@ -215,12 +222,12 @@ Partial Class Form1
         Me.txtLog.BorderStyle = System.Windows.Forms.BorderStyle.None
         Me.txtLog.Font = New System.Drawing.Font("Consolas", 9.0!)
         Me.txtLog.ForeColor = System.Drawing.Color.FromArgb(CType(CType(0, Byte), Integer), CType(CType(0, Byte), Integer), CType(CType(0, Byte), Integer))
-        Me.txtLog.Location = New System.Drawing.Point(382, 204)
+        Me.txtLog.Location = New System.Drawing.Point(6, 38)
         Me.txtLog.Multiline = True
         Me.txtLog.Name = "txtLog"
         Me.txtLog.ReadOnly = True
         Me.txtLog.ScrollBars = System.Windows.Forms.ScrollBars.Vertical
-        Me.txtLog.Size = New System.Drawing.Size(337, 194)
+        Me.txtLog.Size = New System.Drawing.Size(245, 194)
         Me.txtLog.TabIndex = 17
         '
         'pnlSettings
@@ -260,7 +267,7 @@ Partial Class Form1
         Me.lblAbove.Name = "lblAbove"
         Me.lblAbove.Size = New System.Drawing.Size(320, 22)
         Me.lblAbove.TabIndex = 19
-        Me.lblAbove.Text = "Clean RAM when above: (%)"
+        Me.lblAbove.Text = "Free up RAM when above: (%)"
         '
         'numAbove
         '
@@ -281,7 +288,7 @@ Partial Class Form1
         Me.lblEvery.Name = "lblEvery"
         Me.lblEvery.Size = New System.Drawing.Size(320, 22)
         Me.lblEvery.TabIndex = 22
-        Me.lblEvery.Text = "Clean RAM every: (min.)"
+        Me.lblEvery.Text = "Free up RAM every: (min.)"
         '
         'numEvery
         '
@@ -393,7 +400,7 @@ Partial Class Form1
         Me.lblToolsHead.Name = "lblToolsHead"
         Me.lblToolsHead.Size = New System.Drawing.Size(320, 32)
         Me.lblToolsHead.TabIndex = 35
-        Me.lblToolsHead.Text = "tools and browsers"
+        Me.lblToolsHead.Text = "Tools and Browsers"
         '
         'flpTools
         '
@@ -412,7 +419,7 @@ Partial Class Form1
         Me.lblRegHead.Name = "lblRegHead"
         Me.lblRegHead.Size = New System.Drawing.Size(340, 32)
         Me.lblRegHead.TabIndex = 42
-        Me.lblRegHead.Text = "registry cleanup"
+        Me.lblRegHead.Text = "Registry Cleanup"
         '
         'flpRegistry
         '
@@ -431,7 +438,7 @@ Partial Class Form1
         Me.lblAdvHead.Name = "lblAdvHead"
         Me.lblAdvHead.Size = New System.Drawing.Size(320, 32)
         Me.lblAdvHead.TabIndex = 40
-        Me.lblAdvHead.Text = "activity"
+        Me.lblAdvHead.Text = "Activity"
         '
         'txtAdvLog
         '
@@ -468,7 +475,7 @@ Partial Class Form1
         Me.lblAppsHead.Name = "lblAppsHead"
         Me.lblAppsHead.Size = New System.Drawing.Size(320, 32)
         Me.lblAppsHead.TabIndex = 49
-        Me.lblAppsHead.Text = "startup apps"
+        Me.lblAppsHead.Text = "Startup Apps"
         '
         'lblStartStatus
         '
@@ -667,7 +674,7 @@ Partial Class Form1
         '
         'chkAbove
         '
-        Me.chkAbove.AccessibleName = "Clean RAM when above: (%)"
+        Me.chkAbove.AccessibleName = "Free up RAM when above: (%)"
         Me.chkAbove.Cursor = System.Windows.Forms.Cursors.Hand
         Me.chkAbove.Font = New System.Drawing.Font("Segoe UI", 10.0!)
         Me.chkAbove.Location = New System.Drawing.Point(18, 56)
@@ -677,7 +684,7 @@ Partial Class Form1
         '
         'chkEvery
         '
-        Me.chkEvery.AccessibleName = "Clean RAM every: (min.)"
+        Me.chkEvery.AccessibleName = "Free up RAM every: (min.)"
         Me.chkEvery.Cursor = System.Windows.Forms.Cursors.Hand
         Me.chkEvery.Font = New System.Drawing.Font("Segoe UI", 10.0!)
         Me.chkEvery.Location = New System.Drawing.Point(18, 158)
@@ -734,6 +741,9 @@ Partial Class Form1
         Me.pnlCleaner.ResumeLayout(False)
         Me.pnlCleaner.PerformLayout()
         Me.pnlRamTile.ResumeLayout(False)
+        Me.grpItems.ResumeLayout(False)
+        Me.grpActivity.ResumeLayout(False)
+        Me.grpActivity.PerformLayout()
         Me.pnlSettings.ResumeLayout(False)
         Me.grpMemory.ResumeLayout(False)
         CType(Me.numAbove, System.ComponentModel.ISupportInitialize).EndInit()
@@ -762,9 +772,9 @@ Partial Class Form1
     Friend WithEvents btnScan As TileButton
     Friend WithEvents btnClean As TileButton
     Friend WithEvents btnRam As TileButton
-    Friend WithEvents lblFilesHead As System.Windows.Forms.Label
+    Friend WithEvents grpItems As System.Windows.Forms.GroupBox
     Friend WithEvents flpItems As System.Windows.Forms.FlowLayoutPanel
-    Friend WithEvents lblActivityHead As System.Windows.Forms.Label
+    Friend WithEvents grpActivity As System.Windows.Forms.GroupBox
     Friend WithEvents txtLog As System.Windows.Forms.TextBox
     Friend WithEvents grpMemory As System.Windows.Forms.GroupBox
     Friend WithEvents lblAbove As System.Windows.Forms.Label

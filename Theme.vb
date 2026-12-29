@@ -281,6 +281,12 @@ Public Class SquareCheck
         MyBase.OnCheckedChanged(e)
     End Sub
 
+    ' Ticked to partly ticked does not raise CheckedChanged
+    Protected Overrides Sub OnCheckStateChanged(e As EventArgs)
+        Invalidate()
+        MyBase.OnCheckStateChanged(e)
+    End Sub
+
     Protected Overrides Sub OnPaint(e As PaintEventArgs)
         Dim g = e.Graphics
         g.Clear(Parent.BackColor)
@@ -292,7 +298,12 @@ Public Class SquareCheck
         Using pen As New Pen(Theme.DisabledGray, 2 * s)
             g.DrawRectangle(pen, x + s, y + s, 16 * s, 16 * s)
         End Using
-        If Checked Then
+        If CheckState = CheckState.Indeterminate Then
+            ' Partly ticked group: a filled square
+            Using brush As New SolidBrush(ink)
+                g.FillRectangle(brush, x + 4 * s, y + 4 * s, 10 * s, 10 * s)
+            End Using
+        ElseIf Checked Then
             Using pen As New Pen(ink, 2.5F * s)
                 g.DrawLines(pen, New PointF() {New PointF(x + 4 * s, y + 9 * s),
                                                New PointF(x + 7.5F * s, y + 12.5F * s),

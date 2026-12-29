@@ -29,6 +29,7 @@ Public Class Form1
 
     Private ReadOnly regTips As New ToolTip   ' full details of each registry entry
     Private regListed As Boolean   ' Scan has been clicked
+    Private toolGroup As GroupBox   ' the category box being filled
     Private runResults As List(Of String)   ' messages from the current Run
 
     ' Tray icon
@@ -45,13 +46,27 @@ Public Class Form1
 
     Private Class CleanItem
         Public Name As String
-        Public Folder As String          ' Nothing means Recycle Bin
+        Public Folders As String()
         Public Pattern As String = "*"
         Public Recurse As Boolean = True
-        Public Overrides Function ToString() As String
-            Return Name
-        End Function
+        Public MinHours As Integer = 1   ' newer files are kept
+        Public Kind As String = ""       ' "" = only delete files
+        Public NeedsAdmin As Boolean
+        Public KeepFolders As Boolean   ' delete files only, never subfolders
+        Public Extra As New List(Of CleanItem)   ' more places with their own pattern
+        Public Box As SquareCheck
+        Public State As Label            ' second column
     End Class
+
+    Private Class CleanGroup
+        Public Header As SquareCheck
+        Public Arrow As Label
+        Public Rows As New List(Of Panel)
+        Public Items As New List(Of CleanItem)
+        Public Expanded As Boolean = True
+    End Class
+
+    Private ReadOnly cleanGroups As New List(Of CleanGroup)
 
     Private Class CleanResult
         Public Bytes As Long
@@ -95,16 +110,10 @@ Public Class Form1
         Dim local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
         Dim win = Environment.GetFolderPath(Environment.SpecialFolder.Windows)
 
-        AddItem("User temp files", Path.GetTempPath(), True)
-        AddItem("Windows temp files", Path.Combine(win, "Temp"), True)
-        AddItem("Internet cache", Path.Combine(local, "Microsoft\Windows\INetCache"), True)
-        AddItem("Thumbnail cache", Path.Combine(local, "Microsoft\Windows\Explorer"), True, "thumbcache_*.db", False)
-        AddItem("Crash dumps", Path.Combine(local, "CrashDumps"), True)
-        AddItem("Windows Update downloads", Path.Combine(win, "SoftwareDistribution\Download"), False)
-        AddItem("Recycle Bin (permanent delete)", Nothing, False)
+        BuildCleanList(local, win)
 
-        AddTool("Component cleanup", "component")
-        AddTool("Remove event logs", "eventlogs")
+        AddHeading("Windows")
+        AddTool("Component Cleanup (WinSxS Backup)", "component")
 
         AddHeading("Internet Explorer")
         AddTool("History", "ie:history")
@@ -120,6 +129,8 @@ Public Class Form1
             AddTool("Autofill (form data)", prefix & "autofill")
             AddTool("Saved passwords", prefix & "passwords")
         Next
+
+        BuildAdvancedGroups()
 
         If Not IsAdmin() Then Log("Not running as administrator. Some files and processes will be skipped.")
 
@@ -217,14 +228,190 @@ Public Class Form1
         End Try
     End Sub
 
-    Private Sub AddItem(name As String, folder As String, isChecked As Boolean,
-                        Optional pattern As String = "*", Optional recurse As Boolean = True)
-        ' One row per item
-        Dim box As New SquareCheck With {
-            .Text = name, .Checked = isChecked, .Margin = New Padding(0),
-            .Size = New Size(flpItems.ClientSize.Width, flpItems.ClientSize.Height \ 7),
-            .Tag = New CleanItem With {.Name = name, .Folder = folder, .Pattern = pattern, .Recurse = recurse}}
-        flpItems.Controls.Add(box)
+    ' ----- Cleaner list -----
+
+    Private Sub BuildCleanList(local As String, win As String)
+        Dim data = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)
+        Dim wer = "Microsoft\Windows\WER\"
+        flpItems.SuspendLayout()
+
+        Dim group = AddGroup("System")
+        AddItem(group, "Windows Error Report", True,
+                {Path.Combine(data, wer & "ReportArchive"), Path.Combine(data, wer & "ReportQueue"),
+                 Path.Combine(data, wer & "Temp"), Path.Combine(local, wer & "ReportArchive"),
+                 Path.Combine(local, wer & "ReportQueue")})
+        With AddItem(group, "Windows Events", True, {ToolPath("winevt\Logs")}, "events")
+            .NeedsAdmin = True
+            .MinHours = 0
+        End With
+        With AddItem(group, "Windows Update Installation History", False,
+                     {Path.Combine(win, "SoftwareDistribution\DataStore")}, "updatehistory")
+            .NeedsAdmin = True
+            .MinHours = 0
+        End With
+        AddItem(group, "Damaged Appx", False, New String() {}, "appx")
+        With AddItem(group, "System Restore Points (keeps newest)", False, New String() {}, "restore")
+            .NeedsAdmin = True
+        End With
+
+        group = AddGroup("Cache files")
+        AddItem(group, "Windows Download Cache", False, {Path.Combine(win, "SoftwareDistribution\Download")})
+        AddItem(group, "Terminal Server Client Cache", True,
+                {Path.Combine(local, "Microsoft\Terminal Server Client\Cache")})
+        ' Temporary and download caches only: the native images are left alone
+        AddItem(group, ".NET Assembly Cache", False,
+                {Path.Combine(win, "assembly\temp"), Path.Combine(win, "assembly\tmp"),
+                 Path.Combine(local, "assembly\dl3")})
+        With AddItem(group, "Windows Prefetch Files", False, {Path.Combine(win, "Prefetch")})
+            .Pattern = "*.pf"
+            .Recurse = False
+        End With
+        With AddItem(group, "Thumbnail Cache (restarts Explorer)", False,
+                     {Path.Combine(local, "Microsoft\Windows\Explorer")}, "thumbs")
+            .Pattern = "thumbcache_*.db"
+            .Recurse = False
+            .MinHours = 0
+        End With
+        AddItem(group, "WinINet Web Cache", True, {Path.Combine(local, "Microsoft\Windows\INetCache")})
+        With AddItem(group, "WinINet Cookies", False,
+                     {Path.Combine(local, "Microsoft\Windows\INetCookies")}, "cookies")
+            .MinHours = 0
+        End With
+
+        group = AddGroup("Temporary files")
+        With AddItem(group, "WinSxS temp files", True, {Path.Combine(win, "WinSxS\Temp")}, "winsxs")
+            .NeedsAdmin = True
+            .KeepFolders = True
+        End With
+        With AddItem(group, "Windows log files", True, {Path.Combine(win, "Logs")})
+            .NeedsAdmin = True
+            .KeepFolders = True
+        End With
+        AddItem(group, "Temporary files", True, {Path.GetTempPath(), Path.Combine(win, "Temp")})
+        AddItem(group, "Recycle Bin (permanent delete)", False, New String() {}, "recyclebin")
+
+        With AddItem(group, "System and app dump files", False,
+                     {Path.Combine(local, "CrashDumps"), Path.Combine(win, "Minidump"),
+                      Path.Combine(win, "LiveKernelReports")})
+            .Pattern = "*.dmp"
+            .KeepFolders = True
+            .Extra.Add(New CleanItem With {.Folders = {win}, .Pattern = "MEMORY.DMP", .Recurse = False})
+        End With
+
+        ' Logs and scan results only: quarantine and virus definitions are left alone
+        Dim defender = Path.Combine(data, "Microsoft\Windows Defender")
+        With AddItem(group, "Microsoft anti-malware leftovers", False,
+                     {Path.Combine(defender, "Support"), Path.Combine(defender, "Scans\History\Results"),
+                      Path.Combine(data, "Microsoft\Microsoft Antimalware\Support")})
+            .NeedsAdmin = True
+            .KeepFolders = True
+        End With
+
+        Dim roaming = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)
+        With AddItem(group, "Visual Studio log files", False,
+                     {Path.Combine(Path.GetTempPath(), "VSLogs"),
+                      Path.Combine(Path.GetTempPath(), "VSFeedbackIntelliCodeLogs")})
+            .Extra.Add(New CleanItem With {.Folders = {Path.GetTempPath()}, .Pattern = "dd_*.log", .Recurse = False})
+            .Extra.Add(New CleanItem With {.Folders = {Path.Combine(roaming, "Microsoft\VisualStudio")},
+                                           .Pattern = "ActivityLog*.xml", .KeepFolders = True})
+        End With
+
+        AddItem(group, "IDM temporary files", False, {IdmDataFolder()}, "idm")
+
+        flpItems.ResumeLayout()
+        For Each entry In cleanGroups
+            UpdateHeader(entry)
+        Next
+    End Sub
+
+    ' Internet Download Manager keeps unfinished downloads in DwnlData
+    Private Shared Function IdmDataFolder() As String
+        Dim folder As String = ""
+        Using key = Registry.CurrentUser.OpenSubKey("Software\DownloadManager")
+            If key IsNot Nothing Then folder = ReadText(key, "TempPath")
+        End Using
+        If folder = "" Then
+            folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "IDM")
+        End If
+        Return Path.Combine(folder, "DwnlData")
+    End Function
+
+    ' True while Windows still needs a restart to finish installing components
+    Private Shared Function ServicingPending() As Boolean
+        Using root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, MainView),
+              key = root.OpenSubKey(CurrentVersionKey & "Component Based Servicing\RebootPending")
+            Return key IsNot Nothing
+        End Using
+    End Function
+
+    ' A row as wide as the list, leaving room for the scroll bar
+    Private Function NewRow() As Panel
+        Dim s = flpItems.Width / 420.0F
+        Dim row As New Panel With {
+            .Margin = New Padding(0),
+            .Size = New Size(flpItems.Width - SystemInformation.VerticalScrollBarWidth - 2, CInt(24 * s))}
+        flpItems.Controls.Add(row)
+        Return row
+    End Function
+
+    Private Function AddGroup(name As String) As CleanGroup
+        Dim group As New CleanGroup
+        Dim row = NewRow()
+        Dim s = flpItems.Width / 420.0F
+        group.Arrow = New Label With {
+            .Text = ChrW(&H25BE), .ForeColor = Theme.Gray, .Cursor = Cursors.Hand,
+            .TextAlign = ContentAlignment.MiddleCenter,
+            .Location = New Point(0, 0), .Size = New Size(CInt(16 * s), row.Height)}
+        group.Header = New SquareCheck With {
+            .Text = name, .ThreeState = True, .AutoCheck = False,
+            .Location = New Point(CInt(16 * s), 0), .Size = New Size(row.Width - CInt(16 * s), row.Height)}
+
+        AddHandler group.Arrow.Click, Sub() ToggleGroup(group)
+        AddHandler group.Header.Click, Sub()
+                                           ' All ticked: untick all. Otherwise tick all
+                                           Dim tick = Not group.Items.All(Function(x) x.Box.Checked)
+                                           For Each entry In group.Items
+                                               entry.Box.Checked = tick
+                                           Next
+                                       End Sub
+        row.Controls.Add(group.Arrow)
+        row.Controls.Add(group.Header)
+        cleanGroups.Add(group)
+        Return group
+    End Function
+
+    Private Function AddItem(group As CleanGroup, name As String, isChecked As Boolean,
+                             folders As String(), Optional kind As String = "") As CleanItem
+        Dim row = NewRow()
+        Dim s = flpItems.Width / 420.0F
+        Dim item As New CleanItem With {.Name = name, .Folders = folders, .Kind = kind}
+        item.Box = New SquareCheck With {
+            .Text = name, .Checked = isChecked,
+            .Location = New Point(CInt(36 * s), 0), .Size = New Size(row.Width - CInt(132 * s), row.Height)}
+        item.State = New Label With {
+            .Text = "Need Scan", .TextAlign = ContentAlignment.MiddleLeft,
+            .Location = New Point(row.Width - CInt(92 * s), 0), .Size = New Size(CInt(92 * s), row.Height)}
+        AddHandler item.Box.CheckedChanged, Sub() UpdateHeader(group)
+
+        row.Controls.Add(item.Box)
+        row.Controls.Add(item.State)
+        group.Rows.Add(row)
+        group.Items.Add(item)
+        Return item
+    End Function
+
+    Private Sub UpdateHeader(group As CleanGroup)
+        Dim ticked = group.Items.Where(Function(x) x.Box.Checked).Count()
+        group.Header.CheckState = If(ticked = 0, CheckState.Unchecked,
+                                     If(ticked = group.Items.Count, CheckState.Checked, CheckState.Indeterminate))
+    End Sub
+
+    Private Sub ToggleGroup(group As CleanGroup)
+        group.Expanded = Not group.Expanded
+        group.Arrow.Text = If(group.Expanded, ChrW(&H25BE), ChrW(&H25B8)).ToString()
+        For Each row In group.Rows
+            row.Visible = group.Expanded
+        Next
     End Sub
 
     Private Async Sub btnScan_Click(sender As Object, e As EventArgs) Handles btnScan.Click
@@ -232,61 +419,205 @@ Public Class Form1
     End Sub
 
     Private Async Sub btnClean_Click(sender As Object, e As EventArgs) Handles btnClean.Click
-        isBusy = True    ' no auto clean while the question is on screen
-        Dim answer = MessageBox.Show("Permanently delete the files in the checked items?", "Confirm",
-                                     MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
-        isBusy = False
-        If answer <> DialogResult.Yes Then Return
+        Dim kinds = SelectedItems().Select(Function(x) x.Kind).ToList()
+        Dim question = "Permanently delete everything in the checked items?"
+        Dim gap = Environment.NewLine & Environment.NewLine
+        If kinds.Contains("events") Then question &= gap & "Windows Events: the history used to troubleshoot problems is erased."
+        If kinds.Contains("updatehistory") Then question &= gap & "The list of installed updates in Windows Update will be emptied."
+        If kinds.Contains("appx") Then question &= gap & "Damaged Appx: broken Store apps are uninstalled."
+        If kinds.Contains("restore") Then question &= gap & "Older restore points and shadow copies on the Windows drive are deleted."
+        If kinds.Contains("thumbs") Then question &= gap & "Explorer will restart and open folder windows will close."
+        If kinds.Contains("cookies") Then question &= gap & "Cookies: you may be signed out of some websites and apps."
+        If kinds.Contains("idm") Then question &= gap & "IDM: unfinished downloads can no longer be resumed."
+        If Not Confirm(question) Then Return
         Await RunCleaner(True)
     End Sub
 
+    Private Function SelectedItems() As List(Of CleanItem)
+        Return cleanGroups.SelectMany(Function(g) g.Items).Where(Function(x) x.Box.Checked).ToList()
+    End Function
+
     Private Async Function RunCleaner(delete As Boolean) As Task
-        Dim selected = flpItems.Controls.OfType(Of SquareCheck)().
-                       Where(Function(box) box.Checked).
-                       Select(Function(box) DirectCast(box.Tag, CleanItem)).ToList()
+        Dim selected = SelectedItems()
         SetBusy(True)
         txtLog.Clear()
         Dim total As Long = 0
 
         Try
             For Each item In selected
-                If item.Folder Is Nothing Then
-                    If delete Then
-                        ' 7 = no confirmation, no progress window, no sound
-                        Dim hr = SHEmptyRecycleBin(Me.Handle, Nothing, 7UI)
-                        Log(item.Name & ": " & If(hr = 0, "emptied", "already empty or not available"))
-                    Else
-                        Log(item.Name & ": size not measured")
-                    End If
+                If delete AndAlso item.NeedsAdmin AndAlso Not IsAdmin() Then
+                    item.State.Text = "Needs admin"
+                    Log(item.Name & ": skipped, run as administrator.")
                     Continue For
                 End If
 
+                item.State.Text = If(delete, "Cleaning...", "Scanning...")
                 Dim current = item
                 Dim result As New CleanResult
-                Await Task.Run(Sub() ProcessFolder(New DirectoryInfo(current.Folder), current, delete, result))
-                total += result.Bytes
-                Log(String.Format("{0}: {1} files, {2}{3}", item.Name, result.Files, FormatSize(result.Bytes),
-                    If(result.Skipped > 0, ", " & result.Skipped & " skipped (in use or protected)", "")))
+                Try
+                    Dim note As String = Nothing   ' replaces the size when set
+                    Select Case item.Kind
+                        Case "recyclebin"
+                            If delete Then
+                                ' 7 = no confirmation, no progress window, no sound
+                                Dim hr = SHEmptyRecycleBin(Me.Handle, Nothing, 7UI)
+                                note = If(hr = 0, "Emptied", "Empty")
+                            Else
+                                note = "Not measured"
+                            End If
+                        Case "events"
+                            If delete Then
+                                note = Await Task.Run(Function() WipeEventLogs())
+                            Else
+                                Await Task.Run(Sub() ProcessItem(current, False, result))
+                            End If
+                        Case "updatehistory"
+                            Await Task.Run(Sub() CleanUpdateHistory(current, delete, result))
+                        Case "appx"
+                            note = Await Task.Run(Function() DamagedAppx(delete))
+                        Case "restore"
+                            If IsAdmin() Then
+                                note = Await Task.Run(Function() OldRestorePoints(delete))
+                            Else
+                                note = "Needs admin"
+                            End If
+                        Case "thumbs"
+                            Await Task.Run(Sub() CleanThumbnails(current, delete, result))
+                        Case "cookies"
+                            Await Task.Run(Sub()
+                                               ProcessItem(current, delete, result)
+                                               If delete Then CleanIE("cookies")
+                                           End Sub)
+                        Case "winsxs"
+                            If delete AndAlso ServicingPending() Then
+                                note = "Restart first"
+                            Else
+                                Await Task.Run(Sub() ProcessItem(current, delete, result))
+                            End If
+                        Case "idm"
+                            If delete AndAlso Process.GetProcessesByName("IDMan").Length > 0 Then
+                                note = "Close IDM"
+                            Else
+                                Await Task.Run(Sub() ProcessItem(current, delete, result))
+                            End If
+                        Case Else
+                            Await Task.Run(Sub() ProcessItem(current, delete, result))
+                    End Select
+
+                    If note Is Nothing Then
+                        total += result.Bytes
+                        note = FormatSize(result.Bytes)
+                        Log(String.Format("{0}: {1} files, {2}{3}", item.Name, result.Files, note,
+                            If(result.Skipped > 0, ", " & result.Skipped & " skipped (in use or protected)", "")))
+                    Else
+                        Log(item.Name & ": " & note)
+                    End If
+                    item.State.Text = note
+                Catch ex As Exception
+                    item.State.Text = "Failed"
+                    Log(item.Name & ": " & ex.Message)
+                End Try
             Next
             Log("")
             Log(If(delete, "Deleted: ", "Can be freed: ") & FormatSize(total))
-        Catch ex As Exception
-            Log("Stopped: " & ex.Message)
         Finally
             SetBusy(False)
         End Try
+    End Function
+
+    Private Sub ProcessItem(item As CleanItem, delete As Boolean, result As CleanResult)
+        For Each folder In item.Folders
+            ProcessFolder(New DirectoryInfo(folder), item, delete, result)
+        Next
+        For Each more In item.Extra
+            ProcessItem(more, delete, result)
+        Next
+    End Sub
+
+    ' Windows Update keeps its database open, so the service is stopped first
+    Private Sub CleanUpdateHistory(item As CleanItem, delete As Boolean, result As CleanResult)
+        Dim output As String = ""
+        Dim wasRunning = delete AndAlso RunTool("net.exe", "stop wuauserv", output) = 0
+        Try
+            ProcessItem(item, delete, result)
+        Finally
+            If wasRunning Then RunTool("net.exe", "start wuauserv", output)
+        End Try
+    End Sub
+
+    ' Explorer keeps the thumbnail files open. Windows starts it again by itself
+    Private Sub CleanThumbnails(item As CleanItem, delete As Boolean, result As CleanResult)
+        If Not delete Then
+            ProcessItem(item, False, result)
+            Return
+        End If
+        Dim session = Process.GetCurrentProcess().SessionId
+        Try
+            For Each p In Process.GetProcessesByName("explorer")
+                Using p
+                    If p.SessionId = session Then
+                        p.Kill()
+                        p.WaitForExit(5000)
+                    End If
+                End Using
+            Next
+            ProcessItem(item, True, result)
+        Finally
+            Threading.Thread.Sleep(3000)
+            If Not Process.GetProcessesByName("explorer").Any(Function(p) p.SessionId = session) Then
+                Process.Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"))
+            End If
+        End Try
+    End Sub
+
+    Private Shared Function RunPowerShell(script As String) As String
+        Dim output As String = ""
+        Dim encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(
+            "$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; " & script))
+        If RunTool("WindowsPowerShell\v1.0\powershell.exe",
+                   "-NoProfile -NonInteractive -EncodedCommand " & encoded, output) <> 0 Then
+            Throw New Exception("the PowerShell command failed.")
+        End If
+        Return output.Trim()
+    End Function
+
+    ' Store apps of this user whose files Windows reports as damaged
+    Private Shared Function DamagedAppx(delete As Boolean) As String
+        Dim script = "$bad = @(Get-AppxPackage | Where-Object { -not $_.IsFramework -and " &
+                     "[string]$_.Status -match 'Modified|Tampered|NeedsRemediation' }); "
+        If delete Then
+            script &= "$n = 0; foreach ($a in $bad) { try { Remove-AppxPackage -Package $a.PackageFullName; $n++ } catch {} }; " &
+                      "Write-Output ""$n of $($bad.Count) removed"""
+        Else
+            script &= "Write-Output ""$($bad.Count) found"""
+        End If
+        Return RunPowerShell(script)
+    End Function
+
+    ' Every restore point on the Windows drive except the newest one
+    Private Shared Function OldRestorePoints(delete As Boolean) As String
+        Dim drive = Environment.GetEnvironmentVariable("SystemDrive")
+        Dim script = "$v = (Get-WmiObject Win32_Volume -Filter ""DriveLetter='" & drive & "'"").DeviceID; " &
+                     "$old = @(Get-WmiObject Win32_ShadowCopy | Where-Object { $_.VolumeName -eq $v } | " &
+                     "Sort-Object InstallDate -Descending | Select-Object -Skip 1); "
+        If delete Then
+            script &= "foreach ($s in $old) { $s.Delete() }; Write-Output ""$($old.Count) removed"""
+        Else
+            script &= "Write-Output ""$($old.Count) old"""
+        End If
+        Return RunPowerShell(script)
     End Function
 
     Private Sub ProcessFolder(dir As DirectoryInfo, item As CleanItem, delete As Boolean, result As CleanResult)
         Try
             ' Never follow links or junctions: they can point at your real files
             If Not dir.Exists OrElse (dir.Attributes And FileAttributes.ReparsePoint) <> 0 Then Return
-            Dim cutoff = DateTime.Now.AddHours(-1)
+            Dim cutoff = DateTime.Now.AddHours(-item.MinHours)
 
             For Each f In dir.GetFiles(item.Pattern)
                 Try
                     ' Recent files may belong to a running installer or app
-                    If f.LastWriteTime > cutoff Then Continue For
+                    If item.MinHours > 0 AndAlso f.LastWriteTime > cutoff Then Continue For
                     Dim size = f.Length
                     If delete Then f.Delete()
                     result.Bytes += size
@@ -302,7 +633,7 @@ Public Class Form1
                 Dim isOld = child.CreationTime < cutoff
                 ProcessFolder(child, item, delete, result)
                 Try
-                    If delete AndAlso isOld AndAlso (child.Attributes And FileAttributes.ReparsePoint) = 0 Then
+                    If delete AndAlso isOld AndAlso Not item.KeepFolders AndAlso (child.Attributes And FileAttributes.ReparsePoint) = 0 Then
                         child.Delete()   ' only succeeds if the folder is empty
                     End If
                 Catch ex As Exception
@@ -316,37 +647,74 @@ Public Class Form1
 
     ' ----- Advanced tab -----
 
-    Private Sub AddTool(name As String, key As String)
-        Dim box As New SquareCheck With {
-            .Text = name, .Tag = key, .Margin = New Padding(0),
-            .Size = New Size(flpTools.Width - SystemInformation.VerticalScrollBarWidth, 28)}
-        flpTools.Controls.Add(box)
+    ' Puts the three sections of the Advanced tab in group boxes.
+    ' Positions are in the designer's units, on its 760 wide page
+    Private Sub BuildAdvancedGroups()
+        AddSection("Tools and Browsers", New Rectangle(34, 4, 332, 294), flpTools, btnRun)
+        AddSection("Registry Cleanup", New Rectangle(376, 4, 350, 404),
+                   flpRegistry, btnRegScan, btnRegClean, btnRegRestore)
+        AddSection("Activity", New Rectangle(34, 300, 332, 108), txtAdvLog)
+        ' The group box titles replace the old headings
+        For Each heading In {lblToolsHead, lblRegHead, lblAdvHead}
+            heading.Visible = False
+        Next
     End Sub
 
-    Private Sub AddHeading(text As String)
-        flpTools.Controls.Add(New Label With {
-            .Text = text, .Margin = New Padding(0), .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
-            .TextAlign = ContentAlignment.BottomLeft,
-            .Size = New Size(flpTools.Width - SystemInformation.VerticalScrollBarWidth, 26)})
+    Private Sub AddSection(title As String, area As Rectangle, ParamArray contents As Control())
+        Dim k = pnlAdvanced.Width / 760.0F   ' follows the form's DPI scaling
+        Dim group As New GroupBox With {
+            .Text = title, .Font = grpMemory.Font,
+            .Location = New Point(CInt(area.X * k), CInt(area.Y * k)),
+            .Size = New Size(CInt(area.Width * k), CInt(area.Height * k))}
+        pnlAdvanced.Controls.Add(group)
+        For Each item In contents
+            Dim ownFont = item.Font   ' must not take over the title's font
+            item.Location = New Point(item.Left - group.Left, item.Top - group.Top)
+            group.Controls.Add(item)
+            item.Font = ownFont
+        Next
     End Sub
+
+    ' A group box for one category. AddTool fills the last one added
+    Private Sub AddHeading(text As String)
+        Dim k = flpTools.Width / 320.0F   ' follows the form's DPI scaling
+        toolGroup = New GroupBox With {
+            .Text = text, .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold),
+            .Margin = New Padding(0, 0, 0, CInt(6 * k)),
+            .Size = New Size(flpTools.Width - SystemInformation.VerticalScrollBarWidth - 4, CInt(28 * k))}
+        flpTools.Controls.Add(toolGroup)
+    End Sub
+
+    Private Sub AddTool(name As String, key As String)
+        Dim k = flpTools.Width / 320.0F
+        Dim rowHeight = CInt(26 * k)
+        Dim box As New SquareCheck With {
+            .Text = name, .Tag = key, .Font = flpTools.Font,
+            .Location = New Point(CInt(8 * k), CInt(20 * k) + toolGroup.Controls.Count * rowHeight),
+            .Size = New Size(toolGroup.Width - CInt(16 * k), rowHeight)}
+        toolGroup.Controls.Add(box)
+        toolGroup.Height = box.Bottom + CInt(8 * k)
+    End Sub
+
+    ' Every tick box in all the category boxes, top to bottom
+    Private Function ToolBoxes() As IEnumerable(Of SquareCheck)
+        Return flpTools.Controls.OfType(Of GroupBox)().SelectMany(Function(g) g.Controls.OfType(Of SquareCheck)())
+    End Function
 
     Private Async Sub btnRun_Click(sender As Object, e As EventArgs) Handles btnRun.Click
-        Dim boxes = flpTools.Controls.OfType(Of SquareCheck)().Where(Function(box) box.Checked).ToList()
+        Dim boxes = ToolBoxes().Where(Function(box) box.Checked).ToList()
         Dim keys = boxes.Select(Function(box) DirectCast(box.Tag, String)).ToList()
         If keys.Count = 0 Then
             AdvLog("Tick a tool first.")
             Return
         End If
         ' Browser data belongs to this user, so only the system tools need admin rights
-        If (keys.Contains("component") OrElse keys.Contains("eventlogs")) AndAlso Not RequireAdmin() Then Return
+        If keys.Contains("component") AndAlso Not RequireAdmin() Then Return
 
         Dim question = "Run the ticked items?"
         Dim gap = Environment.NewLine & Environment.NewLine
         If keys.Contains("component") Then
             question &= gap & "Component cleanup removes old Windows components. It can take several minutes: do not turn off the PC."
-        End If
-        If keys.Contains("eventlogs") Then
-            question &= gap & "Remove event logs permanently clears the history used to troubleshoot problems."
         End If
         If keys.Any(Function(k) k.Contains(":")) Then
             question &= gap & "Browser data is deleted permanently, with no backup."
@@ -365,8 +733,6 @@ Public Class Form1
             For Each key In keys
                 If key = "component" Then
                     Await CleanComponents()
-                ElseIf key = "eventlogs" Then
-                    Await ClearEventLogs()
                 Else
                     Dim current = key
                     AdvLog(Await Task.Run(Function() CleanBrowser(current)))
@@ -407,27 +773,20 @@ Public Class Form1
         End Try
     End Function
 
-    Private Async Function ClearEventLogs() As Task
-        Try
-            AdvLog("Clearing event logs...")
-            Dim cleared = 0
-            Dim skipped = 0
-            Await Task.Run(Sub()
-                               Dim list As String = ""
-                               If RunTool("wevtutil.exe", "el", list) <> 0 Then Throw New Exception("could not list the logs")
-                               For Each logName In list.Split({ControlChars.Cr, ControlChars.Lf}, StringSplitOptions.RemoveEmptyEntries)
-                                   Dim ignored As String = ""
-                                   If RunTool("wevtutil.exe", "cl """ & logName & """", ignored) = 0 Then
-                                       cleared += 1
-                                   Else
-                                       skipped += 1
-                                   End If
-                               Next
-                           End Sub)
-            AdvLog(String.Format("Event logs: {0} cleared, {1} skipped.", cleared, skipped))
-        Catch ex As Exception
-            AdvLog("Clearing event logs failed: " & ex.Message)
-        End Try
+    Private Shared Function WipeEventLogs() As String
+        Dim list As String = ""
+        If RunTool("wevtutil.exe", "el", list) <> 0 Then Throw New Exception("could not list the logs")
+        Dim cleared = 0
+        Dim skipped = 0
+        For Each logName In list.Split({ControlChars.Cr, ControlChars.Lf}, StringSplitOptions.RemoveEmptyEntries)
+            Dim ignored As String = ""
+            If RunTool("wevtutil.exe", "cl """ & logName & """", ignored) = 0 Then
+                cleared += 1
+            Else
+                skipped += 1
+            End If
+        Next
+        Return String.Format("{0} cleared, {1} skipped", cleared, skipped)
     End Function
 
     ' ----- Browser data -----
@@ -1025,7 +1384,7 @@ Public Class Form1
         For Each item In items.OrderBy(Function(x) x.Name, StringComparer.CurrentCultureIgnoreCase)
             AddStartupRow(item)
         Next
-        lblStartStatus.Text = items.Count & " startup apps. " &
+        lblStartStatus.Text = items.Count & " Startup apps. " &
             If(CanDisable, "Untick to disable; tick to enable again.", "Disabling needs Windows 8 or later.")
     End Sub
 
@@ -1580,7 +1939,7 @@ Public Class Form1
     Private Sub UpdateTray(load As Integer, m As MEMORYSTATUSEX, backColor As Color)
         If trayIcon Is Nothing Then Return
         trayIcon.Text = String.Format("RAM {0}% - {1} free", load, FormatSize(CLng(m.ullAvailPhys)))
-        If load = trayLoad Then Return   ' the number has not changed
+        If load = trayLoad Then Return ' the number has not changed
 
         Dim size = SystemInformation.SmallIconSize
         Dim newHandle As IntPtr
@@ -1600,7 +1959,7 @@ Public Class Form1
 
         trayIcon.Icon = System.Drawing.Icon.FromHandle(newHandle)
         trayIcon.Visible = True
-        If trayHandle <> IntPtr.Zero Then DestroyIcon(trayHandle)   ' avoids a handle leak
+        If trayHandle <> IntPtr.Zero Then DestroyIcon(trayHandle) ' avoids a handle leak
         trayHandle = newHandle
         trayLoad = load
     End Sub
@@ -1814,13 +2173,16 @@ Public Class Form1
         btnScan.Enabled = Not busy
         btnClean.Enabled = Not busy
         btnRam.Enabled = Not busy
-        flpItems.Enabled = Not busy
+        For Each group In cleanGroups
+            group.Header.Enabled = Not busy
+            For Each item In group.Items
+                item.Box.Enabled = Not busy
+            Next
+        Next
         btnRun.Enabled = Not busy
         ' Lock only the ticks: a disabled list cannot be scrolled
-        For Each list In {flpTools, flpRegistry}
-            For Each box In list.Controls.OfType(Of SquareCheck)()
-                box.Enabled = Not busy
-            Next
+        For Each box In ToolBoxes().Concat(flpRegistry.Controls.OfType(Of SquareCheck)())
+            box.Enabled = Not busy
         Next
         btnRegScan.Enabled = Not busy
         btnRegClean.Enabled = Not busy
