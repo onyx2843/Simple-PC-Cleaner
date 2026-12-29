@@ -131,6 +131,7 @@ Public Class Form1
         Next
 
         BuildAdvancedGroups()
+        BuildStartupGroup()
 
         If Not IsAdmin() Then Log("Not running as administrator. Some files and processes will be skipped.")
 
@@ -650,29 +651,36 @@ Public Class Form1
     ' Puts the three sections of the Advanced tab in group boxes.
     ' Positions are in the designer's units, on its 760 wide page
     Private Sub BuildAdvancedGroups()
-        AddSection("Tools and Browsers", New Rectangle(34, 4, 332, 294), flpTools, btnRun)
-        AddSection("Registry Cleanup", New Rectangle(376, 4, 350, 404),
+        AddSection(pnlAdvanced, "Tools and Browsers", New Rectangle(34, 4, 332, 294), flpTools, btnRun)
+        AddSection(pnlAdvanced, "Registry Cleanup", New Rectangle(376, 4, 350, 404),
                    flpRegistry, btnRegScan, btnRegClean, btnRegRestore)
-        AddSection("Activity", New Rectangle(34, 300, 332, 108), txtAdvLog)
+        AddSection(pnlAdvanced, "Activity", New Rectangle(34, 300, 332, 108), txtAdvLog)
         ' The group box titles replace the old headings
         For Each heading In {lblToolsHead, lblRegHead, lblAdvHead}
             heading.Visible = False
         Next
     End Sub
 
-    Private Sub AddSection(title As String, area As Rectangle, ParamArray contents As Control())
-        Dim k = pnlAdvanced.Width / 760.0F   ' follows the form's DPI scaling
+    Private Sub AddSection(page As Panel, title As String, area As Rectangle, ParamArray contents As Control())
+        Dim k = page.Width / 760.0F   ' follows the form's DPI scaling
         Dim group As New GroupBox With {
             .Text = title, .Font = grpMemory.Font,
             .Location = New Point(CInt(area.X * k), CInt(area.Y * k)),
             .Size = New Size(CInt(area.Width * k), CInt(area.Height * k))}
-        pnlAdvanced.Controls.Add(group)
+        page.Controls.Add(group)
         For Each item In contents
             Dim ownFont = item.Font   ' must not take over the title's font
             item.Location = New Point(item.Left - group.Left, item.Top - group.Top)
             group.Controls.Add(item)
             item.Font = ownFont
         Next
+    End Sub
+
+    ' Puts the Startup tab in a group box, like the Advanced tab
+    Private Sub BuildStartupGroup()
+        AddSection(pnlStartup, "Startup Apps", New Rectangle(34, 4, 692, 404),
+                   lblStartStatus, flpStartup, btnStartRefresh, btnStartBackups)
+        lblAppsHead.Visible = False   ' the group box title replaces it
     End Sub
 
     ' A group box for one category. AddTool fills the last one added
@@ -1649,7 +1657,7 @@ Public Class Form1
 
     Private Const ReleasesUrl As String = SourceUrl & "/releases"
     Private Const LatestApi As String = "https://api.github.com/repos/onyx2843/Simple-PC-Cleaner/releases/latest"
-    Private Const UpdateFile As String = "SimplePCCleaner.exe"   ' attach this file to each release
+    Private Const UpdateFile As String = "PCCleaner.exe"   ' attach this file to each release
     Private Const UpdateHours As Integer = 24
 
     Private nextUpdateCheck As DateTime = DateTime.Now.AddSeconds(5)
