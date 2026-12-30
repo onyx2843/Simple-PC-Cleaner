@@ -60,6 +60,16 @@ Partial Class Form1
         Me.lblAppsHead = New System.Windows.Forms.Label()
         Me.lblStartStatus = New System.Windows.Forms.Label()
         Me.flpStartup = New System.Windows.Forms.FlowLayoutPanel()
+        Me.grpApps = New System.Windows.Forms.GroupBox()
+        Me.navServices = New SimplePCCleaner.NavButton()
+        Me.pnlServices = New System.Windows.Forms.Panel()
+        Me.lblServicesHead = New System.Windows.Forms.Label()
+        Me.lblServiceStatus = New System.Windows.Forms.Label()
+        Me.grpServices = New System.Windows.Forms.GroupBox()
+        Me.flpServices = New System.Windows.Forms.FlowLayoutPanel()
+        Me.btnServiceRefresh = New SimplePCCleaner.TileButton()
+        Me.btnServiceBackup = New SimplePCCleaner.TileButton()
+        Me.btnServiceRestore = New SimplePCCleaner.TileButton()
         Me.tmrRam = New System.Windows.Forms.Timer(Me.components)
         Me.navCleaner = New SimplePCCleaner.NavButton()
         Me.navAdvanced = New SimplePCCleaner.NavButton()
@@ -93,6 +103,9 @@ Partial Class Form1
         Me.pnlAbout.SuspendLayout()
         Me.pnlAdvanced.SuspendLayout()
         Me.pnlStartup.SuspendLayout()
+        Me.grpApps.SuspendLayout()
+        Me.pnlServices.SuspendLayout()
+        Me.grpServices.SuspendLayout()
         Me.SuspendLayout()
         '
         'lblBrand
@@ -123,7 +136,7 @@ Partial Class Form1
         Me.lblVersion.Name = "lblVersion"
         Me.lblVersion.Size = New System.Drawing.Size(230, 24)
         Me.lblVersion.TabIndex = 30
-        Me.lblVersion.Text = "Version 0.1"
+        Me.lblVersion.Text = "Version 1.0.2.0"
         Me.lblVersion.TextAlign = System.Drawing.ContentAlignment.TopRight
         '
         'pnlSide
@@ -132,6 +145,7 @@ Partial Class Form1
         Me.pnlSide.Controls.Add(Me.navCleaner)
         Me.pnlSide.Controls.Add(Me.navAdvanced)
         Me.pnlSide.Controls.Add(Me.navStartup)
+        Me.pnlSide.Controls.Add(Me.navServices)
         Me.pnlSide.Controls.Add(Me.navSettings)
         Me.pnlSide.Controls.Add(Me.navAbout)
         Me.pnlSide.Location = New System.Drawing.Point(0, 64)
@@ -459,7 +473,7 @@ Partial Class Form1
         Me.pnlStartup.BackColor = System.Drawing.Color.FromArgb(CType(CType(255, Byte), Integer), CType(CType(255, Byte), Integer), CType(CType(255, Byte), Integer))
         Me.pnlStartup.Controls.Add(Me.lblAppsHead)
         Me.pnlStartup.Controls.Add(Me.lblStartStatus)
-        Me.pnlStartup.Controls.Add(Me.flpStartup)
+        Me.pnlStartup.Controls.Add(Me.grpApps)
         Me.pnlStartup.Controls.Add(Me.btnStartRefresh)
         Me.pnlStartup.Controls.Add(Me.btnStartBackups)
         Me.pnlStartup.Location = New System.Drawing.Point(160, 76)
@@ -488,12 +502,130 @@ Partial Class Form1
         'flpStartup
         '
         Me.flpStartup.AutoScroll = True
+        Me.flpStartup.Font = New System.Drawing.Font("Segoe UI", 9.0!)
         Me.flpStartup.FlowDirection = System.Windows.Forms.FlowDirection.TopDown
-        Me.flpStartup.Location = New System.Drawing.Point(40, 66)
+        Me.flpStartup.Location = New System.Drawing.Point(12, 24)
         Me.flpStartup.Name = "flpStartup"
-        Me.flpStartup.Size = New System.Drawing.Size(680, 278)
+        Me.flpStartup.Size = New System.Drawing.Size(670, 252)
         Me.flpStartup.TabIndex = 51
         Me.flpStartup.WrapContents = False
+        '
+        'grpApps
+        '
+        Me.grpApps.Controls.Add(Me.flpStartup)
+        Me.grpApps.Font = New System.Drawing.Font("Segoe UI", 11.0!)
+        Me.grpApps.Location = New System.Drawing.Point(34, 64)
+        Me.grpApps.Name = "grpApps"
+        Me.grpApps.Size = New System.Drawing.Size(692, 284)
+        Me.grpApps.TabIndex = 54
+        Me.grpApps.TabStop = False
+        Me.grpApps.Text = "Applications"
+        '
+        'navServices
+        '
+        Me.navServices.Cursor = System.Windows.Forms.Cursors.Hand
+        Me.navServices.Font = New System.Drawing.Font("Segoe UI Light", 20.0!)
+        Me.navServices.Location = New System.Drawing.Point(0, 150)
+        Me.navServices.Name = "navServices"
+        Me.navServices.Size = New System.Drawing.Size(160, 40)
+        Me.navServices.TabIndex = 55
+        Me.navServices.Text = "services"
+        '
+        'pnlServices
+        '
+        Me.pnlServices.Controls.Add(Me.lblServicesHead)
+        Me.pnlServices.Controls.Add(Me.lblServiceStatus)
+        Me.pnlServices.Controls.Add(Me.grpServices)
+        Me.pnlServices.Controls.Add(Me.btnServiceRefresh)
+        Me.pnlServices.Controls.Add(Me.btnServiceBackup)
+        Me.pnlServices.Controls.Add(Me.btnServiceRestore)
+        Me.pnlServices.BackColor = System.Drawing.Color.FromArgb(CType(CType(255, Byte), Integer), CType(CType(255, Byte), Integer), CType(CType(255, Byte), Integer))
+        Me.pnlServices.Location = New System.Drawing.Point(160, 76)
+        Me.pnlServices.Name = "pnlServices"
+        Me.pnlServices.Size = New System.Drawing.Size(760, 416)
+        Me.pnlServices.TabIndex = 56
+        Me.pnlServices.Visible = False
+        '
+        'lblServicesHead
+        '
+        Me.lblServicesHead.Font = New System.Drawing.Font("Segoe UI Light", 16.0!)
+        Me.lblServicesHead.Location = New System.Drawing.Point(36, 6)
+        Me.lblServicesHead.Name = "lblServicesHead"
+        Me.lblServicesHead.Size = New System.Drawing.Size(320, 32)
+        Me.lblServicesHead.TabIndex = 57
+        Me.lblServicesHead.Text = "Optional Services"
+        '
+        'lblServiceStatus
+        '
+        Me.lblServiceStatus.ForeColor = System.Drawing.Color.FromArgb(CType(CType(118, Byte), Integer), CType(CType(118, Byte), Integer), CType(CType(118, Byte), Integer))
+        Me.lblServiceStatus.Location = New System.Drawing.Point(38, 40)
+        Me.lblServiceStatus.Name = "lblServiceStatus"
+        Me.lblServiceStatus.Size = New System.Drawing.Size(680, 20)
+        Me.lblServiceStatus.TabIndex = 58
+        '
+        'grpServices
+        '
+        Me.grpServices.Controls.Add(Me.flpServices)
+        Me.grpServices.Font = New System.Drawing.Font("Segoe UI", 11.0!)
+        Me.grpServices.Location = New System.Drawing.Point(34, 64)
+        Me.grpServices.Name = "grpServices"
+        Me.grpServices.Size = New System.Drawing.Size(692, 284)
+        Me.grpServices.TabIndex = 59
+        Me.grpServices.TabStop = False
+        Me.grpServices.Text = "Services"
+        '
+        'flpServices
+        '
+        Me.flpServices.AutoScroll = True
+        Me.flpServices.FlowDirection = System.Windows.Forms.FlowDirection.TopDown
+        Me.flpServices.Font = New System.Drawing.Font("Segoe UI", 9.0!)
+        Me.flpServices.Location = New System.Drawing.Point(12, 24)
+        Me.flpServices.Name = "flpServices"
+        Me.flpServices.Size = New System.Drawing.Size(670, 252)
+        Me.flpServices.TabIndex = 60
+        Me.flpServices.WrapContents = False
+        '
+        'btnServiceRefresh
+        '
+        Me.btnServiceRefresh.BackColor = System.Drawing.Color.FromArgb(CType(CType(0, Byte), Integer), CType(CType(130, Byte), Integer), CType(CType(135, Byte), Integer))
+        Me.btnServiceRefresh.Centered = True
+        Me.btnServiceRefresh.Cursor = System.Windows.Forms.Cursors.Hand
+        Me.btnServiceRefresh.Font = New System.Drawing.Font("Segoe UI", 12.0!)
+        Me.btnServiceRefresh.ForeColor = System.Drawing.Color.FromArgb(CType(CType(255, Byte), Integer), CType(CType(255, Byte), Integer), CType(CType(255, Byte), Integer))
+        Me.btnServiceRefresh.Location = New System.Drawing.Point(40, 354)
+        Me.btnServiceRefresh.Name = "btnServiceRefresh"
+        Me.btnServiceRefresh.Size = New System.Drawing.Size(145, 42)
+        Me.btnServiceRefresh.TabIndex = 61
+        Me.btnServiceRefresh.Text = "Refresh"
+        Me.btnServiceRefresh.UseVisualStyleBackColor = False
+        '
+        'btnServiceBackup
+        '
+        Me.btnServiceBackup.BackColor = System.Drawing.Color.FromArgb(CType(CType(0, Byte), Integer), CType(CType(114, Byte), Integer), CType(CType(198, Byte), Integer))
+        Me.btnServiceBackup.Centered = True
+        Me.btnServiceBackup.Cursor = System.Windows.Forms.Cursors.Hand
+        Me.btnServiceBackup.Font = New System.Drawing.Font("Segoe UI", 12.0!)
+        Me.btnServiceBackup.ForeColor = System.Drawing.Color.FromArgb(CType(CType(255, Byte), Integer), CType(CType(255, Byte), Integer), CType(CType(255, Byte), Integer))
+        Me.btnServiceBackup.Location = New System.Drawing.Point(193, 354)
+        Me.btnServiceBackup.Name = "btnServiceBackup"
+        Me.btnServiceBackup.Size = New System.Drawing.Size(145, 42)
+        Me.btnServiceBackup.TabIndex = 62
+        Me.btnServiceBackup.Text = "Backup"
+        Me.btnServiceBackup.UseVisualStyleBackColor = False
+        '
+        'btnServiceRestore
+        '
+        Me.btnServiceRestore.BackColor = System.Drawing.Color.FromArgb(CType(CType(202, Byte), Integer), CType(CType(80, Byte), Integer), CType(CType(16, Byte), Integer))
+        Me.btnServiceRestore.Centered = True
+        Me.btnServiceRestore.Cursor = System.Windows.Forms.Cursors.Hand
+        Me.btnServiceRestore.Font = New System.Drawing.Font("Segoe UI", 12.0!)
+        Me.btnServiceRestore.ForeColor = System.Drawing.Color.FromArgb(CType(CType(255, Byte), Integer), CType(CType(255, Byte), Integer), CType(CType(255, Byte), Integer))
+        Me.btnServiceRestore.Location = New System.Drawing.Point(346, 354)
+        Me.btnServiceRestore.Name = "btnServiceRestore"
+        Me.btnServiceRestore.Size = New System.Drawing.Size(145, 42)
+        Me.btnServiceRestore.TabIndex = 63
+        Me.btnServiceRestore.Text = "Restore"
+        Me.btnServiceRestore.UseVisualStyleBackColor = False
         '
         'tmrRam
         '
@@ -533,7 +665,7 @@ Partial Class Form1
         '
         Me.navSettings.Cursor = System.Windows.Forms.Cursors.Hand
         Me.navSettings.Font = New System.Drawing.Font("Segoe UI Light", 20.0!)
-        Me.navSettings.Location = New System.Drawing.Point(0, 150)
+        Me.navSettings.Location = New System.Drawing.Point(0, 198)
         Me.navSettings.Name = "navSettings"
         Me.navSettings.Size = New System.Drawing.Size(160, 40)
         Me.navSettings.TabIndex = 2
@@ -543,7 +675,7 @@ Partial Class Form1
         '
         Me.navAbout.Cursor = System.Windows.Forms.Cursors.Hand
         Me.navAbout.Font = New System.Drawing.Font("Segoe UI Light", 20.0!)
-        Me.navAbout.Location = New System.Drawing.Point(0, 198)
+        Me.navAbout.Location = New System.Drawing.Point(0, 246)
         Me.navAbout.Name = "navAbout"
         Me.navAbout.Size = New System.Drawing.Size(160, 40)
         Me.navAbout.TabIndex = 3
@@ -726,6 +858,7 @@ Partial Class Form1
         Me.Controls.Add(Me.pnlCleaner)
         Me.Controls.Add(Me.pnlAdvanced)
         Me.Controls.Add(Me.pnlStartup)
+        Me.Controls.Add(Me.pnlServices)
         Me.Controls.Add(Me.pnlSettings)
         Me.Controls.Add(Me.pnlAbout)
         Me.Font = New System.Drawing.Font("Segoe UI", 9.0!)
@@ -752,6 +885,9 @@ Partial Class Form1
         Me.pnlAdvanced.ResumeLayout(False)
         Me.pnlAdvanced.PerformLayout()
         Me.pnlStartup.ResumeLayout(False)
+        Me.grpApps.ResumeLayout(False)
+        Me.pnlServices.ResumeLayout(False)
+        Me.grpServices.ResumeLayout(False)
         Me.ResumeLayout(False)
 
     End Sub
@@ -811,6 +947,16 @@ Partial Class Form1
     Friend WithEvents flpStartup As System.Windows.Forms.FlowLayoutPanel
     Friend WithEvents btnStartRefresh As TileButton
     Friend WithEvents btnStartBackups As TileButton
+    Friend WithEvents grpApps As System.Windows.Forms.GroupBox
+    Friend WithEvents navServices As NavButton
+    Friend WithEvents pnlServices As System.Windows.Forms.Panel
+    Friend WithEvents lblServicesHead As System.Windows.Forms.Label
+    Friend WithEvents lblServiceStatus As System.Windows.Forms.Label
+    Friend WithEvents grpServices As System.Windows.Forms.GroupBox
+    Friend WithEvents flpServices As System.Windows.Forms.FlowLayoutPanel
+    Friend WithEvents btnServiceRefresh As TileButton
+    Friend WithEvents btnServiceBackup As TileButton
+    Friend WithEvents btnServiceRestore As TileButton
     Friend WithEvents tmrRam As System.Windows.Forms.Timer
 
 End Class

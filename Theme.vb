@@ -262,7 +262,7 @@ Public Class ToggleSwitch
         g.FillRectangle(Brushes.Black, If(Checked, 38 * s, 0), y, 12 * s, 20 * s)
 
         Dim area As New Rectangle(CInt(60 * s), 0, Width - CInt(60 * s), Height)
-        TextRenderer.DrawText(g, If(Checked, "On", "Off"), Font, area, ForeColor, TextFormatFlags.VerticalCenter)
+        TextRenderer.DrawText(g, Tr(If(Checked, "On", "Off")), Font, area, ForeColor, TextFormatFlags.VerticalCenter)
         If Focused AndAlso ShowFocusCues Then ControlPaint.DrawFocusRectangle(g, ClientRectangle)
     End Sub
 End Class

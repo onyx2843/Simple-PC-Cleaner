@@ -1,4 +1,4 @@
-Imports System.Diagnostics
+﻿Imports System.Diagnostics
 Imports System.IO
 Imports System.Net
 Imports System.Runtime.InteropServices
@@ -131,12 +131,9 @@ Public Class Form1
         Next
 
         BuildAdvancedGroups()
-        BuildStartupGroup()
 
-        If Not IsAdmin() Then Log("Not running as administrator. Some files and processes will be skipped.")
+        If Not IsAdmin() Then Log(Tr("Not running as administrator. Some files and processes will be skipped."))
 
-        lblVersion.Text = "Version " & Application.ProductVersion
-        lblAuthor.Text = "Developer: onyx2843 "
         BuildAboutPage()
         AddExitTab()
         ShowPage(pnlCleaner, navCleaner)
@@ -149,6 +146,7 @@ Public Class Form1
         LoadSettings()
         ApplySettings()
         InitTray()
+        InitLanguage(savedLanguage)   ' last, when every fixed text exists
         UpdateRam()
         tmrRam.Start()
     End Sub
@@ -176,10 +174,10 @@ Public Class Form1
 
     ' Shows one page and marks its side menu item
     Private Sub ShowPage(page As Panel, active As NavButton)
-        For Each p In New Panel() {pnlCleaner, pnlAdvanced, pnlStartup, pnlSettings, pnlAbout}
+        For Each p In New Panel() {pnlCleaner, pnlAdvanced, pnlStartup, pnlServices, pnlSettings, pnlAbout}
             p.Visible = p Is page
         Next
-        For Each b In New NavButton() {navCleaner, navAdvanced, navStartup, navSettings, navAbout}
+        For Each b In New NavButton() {navCleaner, navAdvanced, navStartup, navServices, navSettings, navAbout}
             b.Selected = b Is active
         Next
     End Sub
@@ -224,7 +222,7 @@ Public Class Form1
         Try
             Process.Start(New ProcessStartInfo(url) With {.UseShellExecute = True})
         Catch ex As Exception
-            MessageBox.Show("Could not open the browser. The address is:" & Environment.NewLine & url,
+            MessageBox.Show(Tr("Could not open the browser. The address is:") & Environment.NewLine & url,
                             Text, MessageBoxButtons.OK, MessageBoxIcon.Warning)
         End Try
     End Sub
@@ -421,15 +419,15 @@ Public Class Form1
 
     Private Async Sub btnClean_Click(sender As Object, e As EventArgs) Handles btnClean.Click
         Dim kinds = SelectedItems().Select(Function(x) x.Kind).ToList()
-        Dim question = "Permanently delete everything in the checked items?"
+        Dim question = Tr("Permanently delete everything in the checked items?")
         Dim gap = Environment.NewLine & Environment.NewLine
-        If kinds.Contains("events") Then question &= gap & "Windows Events: the history used to troubleshoot problems is erased."
-        If kinds.Contains("updatehistory") Then question &= gap & "The list of installed updates in Windows Update will be emptied."
-        If kinds.Contains("appx") Then question &= gap & "Damaged Appx: broken Store apps are uninstalled."
-        If kinds.Contains("restore") Then question &= gap & "Older restore points and shadow copies on the Windows drive are deleted."
-        If kinds.Contains("thumbs") Then question &= gap & "Explorer will restart and open folder windows will close."
-        If kinds.Contains("cookies") Then question &= gap & "Cookies: you may be signed out of some websites and apps."
-        If kinds.Contains("idm") Then question &= gap & "IDM: unfinished downloads can no longer be resumed."
+        If kinds.Contains("events") Then question &= gap & Tr("Windows Events: the history used to troubleshoot problems is erased.")
+        If kinds.Contains("updatehistory") Then question &= gap & Tr("The list of installed updates in Windows Update will be emptied.")
+        If kinds.Contains("appx") Then question &= gap & Tr("Damaged Appx: broken Store apps are uninstalled.")
+        If kinds.Contains("restore") Then question &= gap & Tr("Older restore points and shadow copies on the Windows drive are deleted.")
+        If kinds.Contains("thumbs") Then question &= gap & Tr("Explorer will restart and open folder windows will close.")
+        If kinds.Contains("cookies") Then question &= gap & Tr("Cookies: you may be signed out of some websites and apps.")
+        If kinds.Contains("idm") Then question &= gap & Tr("IDM: unfinished downloads can no longer be resumed.")
         If Not Confirm(question) Then Return
         Await RunCleaner(True)
     End Sub
@@ -447,12 +445,12 @@ Public Class Form1
         Try
             For Each item In selected
                 If delete AndAlso item.NeedsAdmin AndAlso Not IsAdmin() Then
-                    item.State.Text = "Needs admin"
-                    Log(item.Name & ": skipped, run as administrator.")
+                    item.State.Text = Tr("Needs admin")
+                    Log(Tr(item.Name) & ": " & Tr("skipped, run as administrator."))
                     Continue For
                 End If
 
-                item.State.Text = If(delete, "Cleaning...", "Scanning...")
+                item.State.Text = Tr(If(delete, "Cleaning...", "Scanning..."))
                 Dim current = item
                 Dim result As New CleanResult
                 Try
@@ -462,9 +460,9 @@ Public Class Form1
                             If delete Then
                                 ' 7 = no confirmation, no progress window, no sound
                                 Dim hr = SHEmptyRecycleBin(Me.Handle, Nothing, 7UI)
-                                note = If(hr = 0, "Emptied", "Empty")
+                                note = Tr(If(hr = 0, "Emptied", "Empty"))
                             Else
-                                note = "Not measured"
+                                note = Tr("Not measured")
                             End If
                         Case "events"
                             If delete Then
@@ -480,7 +478,7 @@ Public Class Form1
                             If IsAdmin() Then
                                 note = Await Task.Run(Function() OldRestorePoints(delete))
                             Else
-                                note = "Needs admin"
+                                note = Tr("Needs admin")
                             End If
                         Case "thumbs"
                             Await Task.Run(Sub() CleanThumbnails(current, delete, result))
@@ -491,13 +489,13 @@ Public Class Form1
                                            End Sub)
                         Case "winsxs"
                             If delete AndAlso ServicingPending() Then
-                                note = "Restart first"
+                                note = Tr("Restart first")
                             Else
                                 Await Task.Run(Sub() ProcessItem(current, delete, result))
                             End If
                         Case "idm"
                             If delete AndAlso Process.GetProcessesByName("IDMan").Length > 0 Then
-                                note = "Close IDM"
+                                note = Tr("Close IDM")
                             Else
                                 Await Task.Run(Sub() ProcessItem(current, delete, result))
                             End If
@@ -508,19 +506,19 @@ Public Class Form1
                     If note Is Nothing Then
                         total += result.Bytes
                         note = FormatSize(result.Bytes)
-                        Log(String.Format("{0}: {1} files, {2}{3}", item.Name, result.Files, note,
-                            If(result.Skipped > 0, ", " & result.Skipped & " skipped (in use or protected)", "")))
+                        Log(String.Format(Tr("{0}: {1} files, {2}{3}"), Tr(item.Name), result.Files, note,
+                            If(result.Skipped > 0, ", " & String.Format(Tr("{0} skipped (in use or protected)"), result.Skipped), "")))
                     Else
-                        Log(item.Name & ": " & note)
+                        Log(Tr(item.Name) & ": " & note)
                     End If
                     item.State.Text = note
                 Catch ex As Exception
-                    item.State.Text = "Failed"
-                    Log(item.Name & ": " & ex.Message)
+                    item.State.Text = Tr("Failed")
+                    Log(Tr(item.Name) & ": " & ex.Message)
                 End Try
             Next
             Log("")
-            Log(If(delete, "Deleted: ", "Can be freed: ") & FormatSize(total))
+            Log(Tr(If(delete, "Deleted: ", "Can be freed: ")) & FormatSize(total))
         Finally
             SetBusy(False)
         End Try
@@ -577,7 +575,7 @@ Public Class Form1
             "$ProgressPreference='SilentlyContinue'; $ErrorActionPreference='Stop'; " & script))
         If RunTool("WindowsPowerShell\v1.0\powershell.exe",
                    "-NoProfile -NonInteractive -EncodedCommand " & encoded, output) <> 0 Then
-            Throw New Exception("the PowerShell command failed.")
+            Throw New Exception(Tr("the PowerShell command failed."))
         End If
         Return output.Trim()
     End Function
@@ -588,11 +586,13 @@ Public Class Form1
                      "[string]$_.Status -match 'Modified|Tampered|NeedsRemediation' }); "
         If delete Then
             script &= "$n = 0; foreach ($a in $bad) { try { Remove-AppxPackage -Package $a.PackageFullName; $n++ } catch {} }; " &
-                      "Write-Output ""$n of $($bad.Count) removed"""
+                      "Write-Output ""$n $($bad.Count)"""
         Else
-            script &= "Write-Output ""$($bad.Count) found"""
+            script &= "Write-Output ""$($bad.Count)"""
         End If
-        Return RunPowerShell(script)
+        Dim counts = RunPowerShell(script).Split(" "c)
+        Return If(delete, String.Format(Tr("{0} of {1} removed"), counts(0), counts(1)),
+                  String.Format(Tr("{0} found"), counts(0)))
     End Function
 
     ' Every restore point on the Windows drive except the newest one
@@ -602,11 +602,11 @@ Public Class Form1
                      "$old = @(Get-WmiObject Win32_ShadowCopy | Where-Object { $_.VolumeName -eq $v } | " &
                      "Sort-Object InstallDate -Descending | Select-Object -Skip 1); "
         If delete Then
-            script &= "foreach ($s in $old) { $s.Delete() }; Write-Output ""$($old.Count) removed"""
+            script &= "foreach ($s in $old) { $s.Delete() }; Write-Output ""$($old.Count)"""
         Else
-            script &= "Write-Output ""$($old.Count) old"""
+            script &= "Write-Output ""$($old.Count)"""
         End If
-        Return RunPowerShell(script)
+        Return String.Format(Tr(If(delete, "{0} removed", "{0} old")), RunPowerShell(script))
     End Function
 
     Private Sub ProcessFolder(dir As DirectoryInfo, item As CleanItem, delete As Boolean, result As CleanResult)
@@ -676,13 +676,6 @@ Public Class Form1
         Next
     End Sub
 
-    ' Puts the Startup tab in a group box, like the Advanced tab
-    Private Sub BuildStartupGroup()
-        AddSection(pnlStartup, "Startup Apps", New Rectangle(34, 4, 692, 404),
-                   lblStartStatus, flpStartup, btnStartRefresh, btnStartBackups)
-        lblAppsHead.Visible = False   ' the group box title replaces it
-    End Sub
-
     ' A group box for one category. AddTool fills the last one added
     Private Sub AddHeading(text As String)
         Dim k = flpTools.Width / 320.0F   ' follows the form's DPI scaling
@@ -713,25 +706,25 @@ Public Class Form1
         Dim boxes = ToolBoxes().Where(Function(box) box.Checked).ToList()
         Dim keys = boxes.Select(Function(box) DirectCast(box.Tag, String)).ToList()
         If keys.Count = 0 Then
-            AdvLog("Tick a tool first.")
+            AdvLog(Tr("Tick a tool first."))
             Return
         End If
         ' Browser data belongs to this user, so only the system tools need admin rights
         If keys.Contains("component") AndAlso Not RequireAdmin() Then Return
 
-        Dim question = "Run the ticked items?"
+        Dim question = Tr("Run the ticked items?")
         Dim gap = Environment.NewLine & Environment.NewLine
         If keys.Contains("component") Then
-            question &= gap & "Component cleanup removes old Windows components. It can take several minutes: do not turn off the PC."
+            question &= gap & Tr("Component cleanup removes old Windows components. It can take several minutes: do not turn off the PC.")
         End If
         If keys.Any(Function(k) k.Contains(":")) Then
-            question &= gap & "Browser data is deleted permanently, with no backup."
+            question &= gap & Tr("Browser data is deleted permanently, with no backup.")
         End If
         If keys.Any(Function(k) k.EndsWith(":passwords")) Then
-            question &= gap & "SAVED PASSWORDS will be erased. Make sure you know them or have exported them."
+            question &= gap & Tr("SAVED PASSWORDS will be erased. Make sure you know them or have exported them.")
         End If
         If keys.Contains("chrome:autofill") Then
-            question &= gap & "Chrome autofill also removes saved cards, addresses and custom search engines."
+            question &= gap & Tr("Chrome autofill also removes saved cards, addresses and custom search engines.")
         End If
         If Not Confirm(question) Then Return
 
@@ -754,36 +747,36 @@ Public Class Form1
 
     ' Shows what happened, once everything ticked has run
     Private Sub NotifyRunDone()
-        Dim lines = runResults.Where(Function(x) Not x.StartsWith("Running:") AndAlso Not x.EndsWith("..."))
+        Dim lines = runResults.Where(Function(x) Not x.StartsWith(Tr("Running: ")) AndAlso Not x.EndsWith("..."))
         Dim summary = String.Join(Environment.NewLine, lines)
         runResults = Nothing
 
         ShowFromTray()   ' the window may be hidden in the tray
         isBusy = True    ' no auto clean while the message is on screen
-        MessageBox.Show(Me, "Finished." & Environment.NewLine & Environment.NewLine & summary,
+        MessageBox.Show(Me, Tr("Finished.") & Environment.NewLine & Environment.NewLine & summary,
                         "Simple PC Cleaner", MessageBoxButtons.OK, MessageBoxIcon.Information)
         isBusy = False
     End Sub
 
     Private Async Function CleanComponents() As Task
         Try
-            AdvLog("Running: Dism.exe /Online /Cleanup-Image /StartComponentCleanup")
+            AdvLog(Tr("Running: ") & "Dism.exe /Online /Cleanup-Image /StartComponentCleanup")
             Dim code = Await Task.Run(Function() RunInWindow("Dism.exe", "/Online /Cleanup-Image /StartComponentCleanup"))
             If code = 0 Then
-                AdvLog("Component cleanup finished.")
+                AdvLog(Tr("Component cleanup finished."))
             ElseIf code = 3010 Then
-                AdvLog("Component cleanup finished. Restart the PC to complete it.")
+                AdvLog(Tr("Component cleanup finished. Restart the PC to complete it."))
             Else
-                AdvLog("Component cleanup failed (code " & code & ").")
+                AdvLog(String.Format(Tr("Component cleanup failed (code {0})."), code))
             End If
         Catch ex As Exception
-            AdvLog("Component cleanup failed: " & ex.Message)
+            AdvLog(Tr("Component cleanup failed: ") & ex.Message)
         End Try
     End Function
 
     Private Shared Function WipeEventLogs() As String
         Dim list As String = ""
-        If RunTool("wevtutil.exe", "el", list) <> 0 Then Throw New Exception("could not list the logs")
+        If RunTool("wevtutil.exe", "el", list) <> 0 Then Throw New Exception(Tr("could not list the logs"))
         Dim cleared = 0
         Dim skipped = 0
         For Each logName In list.Split({ControlChars.Cr, ControlChars.Lf}, StringSplitOptions.RemoveEmptyEntries)
@@ -794,7 +787,7 @@ Public Class Form1
                 skipped += 1
             End If
         Next
-        Return String.Format("{0} cleared, {1} skipped", cleared, skipped)
+        Return String.Format(Tr("{0} cleared, {1} skipped"), cleared, skipped)
     End Function
 
     ' ----- Browser data -----
@@ -818,12 +811,13 @@ Public Class Form1
         Dim parts = key.Split(":"c)
         Dim browser = parts(0)
         Dim data = parts(1)
-        Dim title = If(browser = "ie", "Internet Explorer", If(browser = "chrome", "Chrome", "Firefox")) &
-                    " " & If(data = "indexdat", "index.dat files", data)
+        Dim title = String.Format(Tr("{0} {1}"),
+            If(browser = "ie", "Internet Explorer", If(browser = "chrome", "Chrome", "Firefox")),
+            Tr(If(data = "indexdat", "index.dat files", data)))
         Try
             ' An open browser locks its files or writes them back
             Dim running = Process.GetProcessesByName(If(browser = "ie", "iexplore", browser))
-            If running.Length > 0 Then Return title & ": skipped, close the browser first."
+            If running.Length > 0 Then Return title & ": " & Tr("skipped, close the browser first.")
 
             If browser = "ie" Then Return title & ": " & CleanIE(data)
 
@@ -849,10 +843,11 @@ Public Class Form1
                     Next
                 Next
             Next
-            If deleted = 0 AndAlso failed = 0 Then Return title & ": nothing found."
-            Return title & ": " & deleted & " files cleared" & If(failed > 0, ", " & failed & " failed.", ".")
+            If deleted = 0 AndAlso failed = 0 Then Return title & ": " & Tr("nothing found.")
+            Return title & ": " & String.Format(Tr("{0} files cleared"), deleted) &
+                If(failed > 0, ", " & String.Format(Tr("{0} failed."), failed), ".")
         Catch ex As DllNotFoundException
-            Return title & ": needs Windows 10 or later."
+            Return title & ": " & Tr("needs Windows 10 or later.")
         Catch ex As Exception
             Return title & ": " & ex.Message
         End Try
@@ -920,15 +915,15 @@ Public Class Form1
                                 Path.Combine(roaming, "IEDownloadHistory")}
                 DeleteIndexDat(New DirectoryInfo(folder), deleted, locked)
             Next
-            If deleted = 0 AndAlso locked = 0 Then Return "none found."
-            Return deleted & " deleted, " & locked & " in use."
+            If deleted = 0 AndAlso locked = 0 Then Return Tr("none found.")
+            Return String.Format(Tr("{0} deleted, {1} in use."), deleted, locked)
         End If
 
         ' Internet Explorer's own "delete browsing history" command
         Dim flag = If(data = "history", 1, If(data = "cookies", 2, If(data = "autofill", 16, 32)))
         Dim output As String = ""
         Dim code = RunTool("rundll32.exe", "InetCpl.cpl,ClearMyTracksByProcess " & flag, output)
-        Return If(code = 0, "clear command sent.", "failed (code " & code & ").")
+        Return If(code = 0, Tr("clear command sent."), String.Format(Tr("failed (code {0})."), code))
     End Function
 
     Private Shared Sub DeleteIndexDat(folder As DirectoryInfo, ByRef deleted As Integer, ByRef locked As Integer)
@@ -993,7 +988,7 @@ Public Class Form1
         Try
             Await ScanRegistry()
         Catch ex As Exception
-            AdvLog("Registry scan failed: " & ex.Message)
+            AdvLog(Tr("Registry scan failed: ") & ex.Message)
         Finally
             SetBusy(False)
         End Try
@@ -1002,23 +997,23 @@ Public Class Form1
     Private Async Function ScanRegistry() As Task
         regListed = True
         ClearRegistryList()
-        AdvLog("Scanning the registry...")
+        AdvLog(Tr("Scanning the registry..."))
         Dim found = Await Task.Run(Function() FindLeftovers())
 
         flpRegistry.SuspendLayout()   ' lay out once, after all rows are added
         For Each entry In found
             ' Uninstall entries start unticked: these need a closer look
             Dim box As New SquareCheck With {
-                .Text = entry.Label, .Tag = entry, .Margin = New Padding(0),
+                .Text = RegLabel(entry.Label), .Tag = entry, .Margin = New Padding(0),
                 .Checked = Not entry.Label.StartsWith("Uninstall:"),
                 .Size = New Size(flpRegistry.Width - SystemInformation.VerticalScrollBarWidth,
                                  flpRegistry.Height \ 10)}
-            regTips.SetToolTip(box, "Missing: " & entry.Target & Environment.NewLine & entry.FullKey)
+            regTips.SetToolTip(box, Tr("Missing: ") & entry.Target & Environment.NewLine & entry.FullKey)
             flpRegistry.Controls.Add(box)
         Next
         flpRegistry.ResumeLayout()
-        AdvLog(If(found.Count = 0, "No leftover entries found.",
-                  found.Count & " leftover entries found. Check the ticks, then click Clean."))
+        AdvLog(If(found.Count = 0, Tr("No leftover entries found."),
+                  String.Format(Tr("{0} leftover entries found. Check the ticks, then click Clean."), found.Count)))
     End Function
 
     Private Sub ClearRegistryList()
@@ -1195,30 +1190,30 @@ Public Class Form1
         Dim selected = flpRegistry.Controls.OfType(Of SquareCheck)().Where(Function(box) box.Checked).
                        Select(Function(box) DirectCast(box.Tag, RegEntry)).ToList()
         If selected.Count = 0 Then
-            AdvLog("Tick an entry first.")
+            AdvLog(Tr("Tick an entry first."))
             Return
         End If
         If selected.Any(Function(x) x.Hive = RegistryHive.LocalMachine) AndAlso Not RequireAdmin() Then Return
-        If Not Confirm("Remove " & selected.Count & " registry entries? A backup is saved first.") Then Return
+        If Not Confirm(String.Format(Tr("Remove {0} registry entries? A backup is saved first."), selected.Count)) Then Return
 
         SetBusy(True)
         Try
             ' If the backup cannot be written, nothing is removed
             Dim backup = SaveBackup(selected)
-            AdvLog("Backup: " & backup)
+            AdvLog(Tr("Backup: ") & backup)
             Dim removed = 0
             For Each entry In selected
                 Try
                     RemoveEntry(entry)
                     removed += 1
                 Catch ex As Exception
-                    AdvLog(entry.Label & ": " & ex.Message)
+                    AdvLog(RegLabel(entry.Label) & ": " & ex.Message)
                 End Try
             Next
-            AdvLog(removed & " of " & selected.Count & " entries removed.")
+            AdvLog(String.Format(Tr("{0} of {1} entries removed."), removed, selected.Count))
             Await ScanRegistry()
         Catch ex As Exception
-            AdvLog("Registry cleanup failed: " & ex.Message)
+            AdvLog(Tr("Registry cleanup failed: ") & ex.Message)
         Finally
             SetBusy(False)
         End Try
@@ -1290,7 +1285,7 @@ Public Class Form1
             Case RegistryValueKind.Binary
                 data = DirectCast(value, Byte())
             Case Else
-                Throw New Exception("cannot back up the value " & name)
+                Throw New Exception(Tr("cannot back up the value ") & name)
         End Select
 
         Dim label = If(name = "", "@", """" & name.Replace("\", "\\").Replace("""", "\""") & """")
@@ -1302,7 +1297,7 @@ Public Class Form1
         If Not RequireAdmin() Then Return
 
         Dim file As String
-        Using dialog As New OpenFileDialog With {.Filter = "Registry backup (*.reg)|*.reg",
+        Using dialog As New OpenFileDialog With {.Filter = Tr("Registry backup") & " (*.reg)|*.reg",
                                                  .InitialDirectory = BackupFolder}
             isBusy = True    ' no auto clean while the dialog is on screen
             Dim answer = dialog.ShowDialog(Me)
@@ -1315,10 +1310,10 @@ Public Class Form1
         Try
             Dim output As String = ""
             Dim code = Await Task.Run(Function() RunTool("reg.exe", "import """ & file & """", output))
-            AdvLog(If(code = 0, "Backup restored.", "The backup could not be restored."))
+            AdvLog(Tr(If(code = 0, "Backup restored.", "The backup could not be restored.")))
             If regListed Then Await ScanRegistry()
         Catch ex As Exception
-            AdvLog("Restore failed: " & ex.Message)
+            AdvLog(Tr("Restore failed: ") & ex.Message)
         Finally
             SetBusy(False)
         End Try
@@ -1370,7 +1365,7 @@ Public Class Form1
             Directory.CreateDirectory(folder)
             Process.Start("explorer.exe", """" & folder & """")
         Catch ex As Exception
-            lblStartStatus.Text = "Could not open the folder: " & ex.Message
+            lblStartStatus.Text = Tr("Could not open the folder: ") & ex.Message
         End Try
     End Sub
 
@@ -1392,8 +1387,8 @@ Public Class Form1
         For Each item In items.OrderBy(Function(x) x.Name, StringComparer.CurrentCultureIgnoreCase)
             AddStartupRow(item)
         Next
-        lblStartStatus.Text = items.Count & " Startup apps. " &
-            If(CanDisable, "Untick to disable; tick to enable again.", "Disabling needs Windows 8 or later.")
+        lblStartStatus.Text = String.Format(Tr("{0} Startup apps. "), items.Count) &
+            Tr(If(CanDisable, "Untick to disable; tick to enable again.", "Disabling needs Windows 8 or later."))
     End Sub
 
     Private Sub ReadRunKey(items As List(Of StartupItem), hive As RegistryHive, view As RegistryView,
@@ -1414,7 +1409,7 @@ Public Class Form1
                 Next
             End Using
         Catch ex As Exception
-            AdvLog("Startup list (" & source & "): " & ex.Message)
+            AdvLog(Tr("Startup list") & " (" & Tr(source) & "): " & ex.Message)
         End Try
     End Sub
 
@@ -1434,7 +1429,7 @@ Public Class Form1
                 items.Add(item)
             Next
         Catch ex As Exception
-            AdvLog("Startup list (" & source & "): " & ex.Message)
+            AdvLog(Tr("Startup list") & " (" & Tr(source) & "): " & ex.Message)
         End Try
     End Sub
 
@@ -1463,11 +1458,11 @@ Public Class Form1
         Dim width = flpStartup.Width - SystemInformation.VerticalScrollBarWidth - 4
         Dim row As New Panel With {.Margin = New Padding(0), .Size = New Size(width, 34)}
         Dim box As New SquareCheck With {
-            .Text = item.Name & "  (" & item.Source & ")", .Checked = item.Enabled,
+            .Text = item.Name & "  (" & Tr(item.Source) & ")", .Checked = item.Enabled,
             .Enabled = CanDisable, .Location = New Point(0, 3), .Size = New Size(width - 100, 28)}
         ' A plain flat button: TileButton clips its text at this height
         Dim remove As New Button With {
-            .Text = "Remove", .FlatStyle = FlatStyle.Flat, .BackColor = Theme.Red, .ForeColor = Color.White,
+            .Text = Tr("Remove"), .FlatStyle = FlatStyle.Flat, .BackColor = Theme.Red, .ForeColor = Color.White,
             .TextAlign = ContentAlignment.MiddleCenter, .UseVisualStyleBackColor = False,
             .Cursor = Cursors.Hand, .Location = New Point(width - 90, 3), .Size = New Size(86, 28)}
         remove.FlatAppearance.BorderSize = 0
@@ -1489,7 +1484,7 @@ Public Class Form1
             If allowed Then
                 SetStartupEnabled(item, enable)
                 item.Enabled = enable
-                lblStartStatus.Text = item.Name & If(enable, " enabled.", " disabled.")
+                lblStartStatus.Text = item.Name & Tr(If(enable, " enabled.", " disabled."))
                 SaveLog("startup", lblStartStatus.Text)
                 Return
             End If
@@ -1507,8 +1502,8 @@ Public Class Form1
 
     Private Sub RemoveStartup(item As StartupItem)
         If item.Hive = RegistryHive.LocalMachine AndAlso Not RequireAdmin() Then Return
-        If Not Confirm("Remove " & item.Name & " from startup? The program stays installed, " &
-                       "and a backup is saved first.") Then Return
+        If Not Confirm(String.Format(Tr("Remove {0} from startup? The program stays installed, and a backup is saved first."),
+                                     item.Name)) Then Return
         Try
             If item.FilePath Is Nothing Then
                 Dim entry As New RegEntry With {
@@ -1523,7 +1518,7 @@ Public Class Form1
                 Directory.CreateDirectory(folder)
                 IO.File.Move(item.FilePath, Path.Combine(folder, item.ValueName))
             End If
-            SaveLog("startup", item.Name & " removed.")
+            SaveLog("startup", item.Name & Tr(" removed."))
             ' Reload after this click has finished, because it disposes the button
             BeginInvoke(New MethodInvoker(AddressOf LoadStartupList))
         Catch ex As Exception
@@ -1531,6 +1526,227 @@ Public Class Form1
             SaveLog("startup", lblStartStatus.Text)
         End Try
     End Sub
+
+    ' ----- Services tab -----
+
+    Private Const ServicesRoot As String = "SYSTEM\CurrentControlSet\Services\"
+    Private Const ServiceBackupKey As String = "Software\PCCleaner\Services"   ' original start types
+
+    ' Services many PCs can do without: service name, title, what you lose
+    Private Shared ReadOnly OptionalServices As String()() = {
+        New String() {"DiagTrack", "Telemetry", "sends diagnostic data to Microsoft"},
+        New String() {"dmwappushservice", "WAP push messages", "used by telemetry and device management"},
+        New String() {"WerSvc", "Error Reporting", "no crash reports"},
+        New String() {"MapsBroker", "Downloaded Maps", "no offline maps"},
+        New String() {"lfsvc", "Location", "apps cannot find your location"},
+        New String() {"RetailDemo", "Retail Demo", "only used on shop display PCs"},
+        New String() {"Fax", "Fax", "no faxing"},
+        New String() {"Spooler", "Print Spooler", "no printing, including Print to PDF"},
+        New String() {"RemoteRegistry", "Remote Registry", "no registry editing over the network"},
+        New String() {"WMPNetworkSvc", "Media Player sharing", "no media streaming to other devices"},
+        New String() {"XblAuthManager", "Xbox Live sign-in", "Xbox and Game Pass sign-in fails"},
+        New String() {"XblGameSave", "Xbox Live game save", "no Xbox cloud saves"},
+        New String() {"XboxNetApiSvc", "Xbox Live networking", "Xbox online play may fail"},
+        New String() {"SysMain", "SysMain (Superfetch)", "apps may open more slowly"},
+        New String() {"WSearch", "Windows Search", "searching files gets much slower"}}
+
+    Private Sub navServices_Click(sender As Object, e As EventArgs) Handles navServices.Click
+        ShowPage(pnlServices, navServices)
+        LoadServiceList()
+    End Sub
+
+    Private Sub btnServiceRefresh_Click(sender As Object, e As EventArgs) Handles btnServiceRefresh.Click
+        LoadServiceList()
+    End Sub
+
+    Private Sub btnServiceBackup_Click(sender As Object, e As EventArgs) Handles btnServiceBackup.Click
+        BackupServices()
+    End Sub
+
+    Private Sub btnServiceRestore_Click(sender As Object, e As EventArgs) Handles btnServiceRestore.Click
+        RestoreServices()
+    End Sub
+
+    Private Sub LoadServiceList()
+        startTips.RemoveAll()
+        For Each row In flpServices.Controls.Cast(Of Control)().ToList()
+            row.Dispose()
+        Next
+
+        For Each service In OptionalServices
+            Using key = Registry.LocalMachine.OpenSubKey(ServicesRoot & service(0))
+                If key Is Nothing Then Continue For ' not on this version of Windows
+                AddServiceRow(service(0), service(1), service(2), CInt(key.GetValue("Start", 3)) <> 4)
+            End Using
+        Next
+        lblServiceStatus.Text = Tr("Choose the services you don't need, then disable them.")
+    End Sub
+
+    Private Sub AddServiceRow(name As String, title As String, effect As String, enabled As Boolean)
+        Dim width = flpServices.Width - SystemInformation.VerticalScrollBarWidth - 4
+        Dim row As New Panel With {.Margin = New Padding(0), .Size = New Size(width, 34)}
+        Dim info As New Label With {
+            .AutoEllipsis = True, .TextAlign = ContentAlignment.MiddleLeft,
+            .Location = New Point(0, 3), .Size = New Size(width - 100, 28)}
+        Dim toggle As New Button With {
+            .FlatStyle = FlatStyle.Flat, .ForeColor = Color.White, .UseVisualStyleBackColor = False,
+            .TextAlign = ContentAlignment.MiddleCenter, .Cursor = Cursors.Hand,
+            .Location = New Point(width - 90, 3), .Size = New Size(86, 28)}
+        toggle.FlatAppearance.BorderSize = 0
+
+        ' The label shows the state now; the button shows what a click does
+        Dim show As Action = Sub()
+                                 info.Text = Tr(title) & ": " & Tr(If(enabled, "enabled", "disabled"))
+                                 toggle.Text = Tr(If(enabled, "Disable", "Enable"))
+                                 toggle.BackColor = If(enabled, Theme.Red, Theme.Blue)
+                             End Sub
+        show()
+        ' What you lose by disabling it shows on hover
+        startTips.SetToolTip(info, Tr(effect) & Environment.NewLine & Tr("Service name: ") & name)
+        AddHandler toggle.Click, Sub()
+                                     If ToggleService(name, title, Not enabled) Then
+                                         enabled = Not enabled
+                                         show()
+                                     End If
+                                 End Sub
+
+        row.Controls.Add(info)
+        row.Controls.Add(toggle)
+        flpServices.Controls.Add(row)
+    End Sub
+
+    ' Returns True if the service was changed
+    Private Function ToggleService(name As String, title As String, enable As Boolean) As Boolean
+        If Not RequireAdmin() Then Return False
+        Dim changed = False
+        Try
+            lblServiceStatus.Text = Tr(title) & If(enable, EnableService(name), DisableService(name))
+            changed = True
+        Catch ex As Exception
+            lblServiceStatus.Text = Tr(title) & ": " & ex.Message
+        End Try
+        SaveLog("services", lblServiceStatus.Text)
+        Return changed
+    End Function
+
+    Private ReadOnly Property ServiceBackupFolder As String
+        Get
+            Return Path.Combine(Path.GetDirectoryName(BackupFolder), "ServiceBackups")
+        End Get
+    End Property
+
+    ' Saves the start settings of the listed services to a .reg file
+    Private Sub BackupServices()
+        Try
+            Dim text As New StringBuilder("Windows Registry Editor Version 5.00" & vbCrLf)
+            For Each service In OptionalServices
+                Using key = Registry.LocalMachine.OpenSubKey(ServicesRoot & service(0))
+                    If key Is Nothing Then Continue For
+                    text.AppendLine()
+                    text.AppendLine("[HKEY_LOCAL_MACHINE\" & ServicesRoot & service(0) & "]")
+                    text.AppendLine("""Start""=dword:" & CInt(key.GetValue("Start", 3)).ToString("x8"))
+                    text.AppendLine("""DelayedAutostart""=dword:" & CInt(key.GetValue("DelayedAutostart", 0)).ToString("x8"))
+                End Using
+            Next
+            Directory.CreateDirectory(ServiceBackupFolder)
+            Dim file = Path.Combine(ServiceBackupFolder, "services-" & DateTime.Now.ToString("yyyyMMdd-HHmmss") & ".reg")
+            IO.File.WriteAllText(file, text.ToString(), Encoding.Unicode)
+            lblServiceStatus.Text = Tr("Backup saved: ") & Path.GetFileName(file)
+        Catch ex As Exception
+            lblServiceStatus.Text = Tr("Backup failed: ") & ex.Message
+        End Try
+        SaveLog("services", lblServiceStatus.Text)
+    End Sub
+
+    ' Applies a backup with sc.exe, so no restart is needed for the start types.
+    ' Only the listed services are touched
+    Private Sub RestoreServices()
+        If Not RequireAdmin() Then Return
+        Dim file As String
+        Using dialog As New OpenFileDialog With {
+                .Filter = Tr("Service backups") & " (*.reg)|*.reg", .InitialDirectory = ServiceBackupFolder}
+            If dialog.ShowDialog(Me) <> DialogResult.OK Then Return
+            file = dialog.FileName
+        End Using
+        If Not Confirm(String.Format(Tr("Restore service settings from {0}?"), Path.GetFileName(file))) Then Return
+
+        Try
+            Dim starts As New Dictionary(Of String, Integer)(StringComparer.OrdinalIgnoreCase)
+            Dim delayed As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
+            Dim current = ""
+            For Each line In IO.File.ReadAllLines(file)
+                Dim section = Regex.Match(line, "^\[.*\\Services\\([^\\\]]+)\]$")
+                Dim value = Regex.Match(line, "^""(Start|DelayedAutostart)""=dword:([0-9a-fA-F]{8})$")
+                If section.Success Then
+                    current = section.Groups(1).Value
+                ElseIf value.Success Then
+                    Dim number = Convert.ToInt32(value.Groups(2).Value, 16)
+                    If value.Groups(1).Value = "Start" Then
+                        starts(current) = number
+                    ElseIf number = 1 Then
+                        delayed.Add(current)
+                    End If
+                End If
+            Next
+
+            Dim restored = 0
+            Dim failed = 0
+            For Each service In OptionalServices
+                Dim name = service(0)
+                Dim start As Integer
+                If Not starts.TryGetValue(name, start) OrElse start < 2 OrElse start > 4 Then Continue For
+                Dim mode = If(start = 4, "disabled",
+                              If(start = 3, "demand", If(delayed.Contains(name), "delayed-auto", "auto")))
+                Dim output As String = ""
+                If RunTool("sc.exe", "config " & name & " start= " & mode, output) = 0 Then
+                    restored += 1
+                    If start = 2 Then RunTool("sc.exe", "start " & name, output)
+                Else
+                    failed += 1
+                End If
+            Next
+            LoadServiceList()
+            lblServiceStatus.Text = String.Format(Tr("{0} services restored, {1} failed."), restored, failed)
+        Catch ex As Exception
+            lblServiceStatus.Text = Tr("Restore failed: ") & ex.Message
+        End Try
+        SaveLog("services", lblServiceStatus.Text)
+    End Sub
+
+    ' Saves the start type, then disables and stops the service
+    Private Function DisableService(name As String) As String
+        Using key = Registry.LocalMachine.OpenSubKey(ServicesRoot & name),
+              backup = Registry.CurrentUser.CreateSubKey(ServiceBackupKey)
+            Dim start = CInt(key.GetValue("Start", 3))
+            Dim mode = If(start <> 2, "demand",
+                          If(CInt(key.GetValue("DelayedAutostart", 0)) = 1, "delayed-auto", "auto"))
+            backup.SetValue(name, mode)
+        End Using
+
+        Dim output As String = ""
+        If RunTool("sc.exe", "config " & name & " start= disabled", output) <> 0 Then
+            Throw New InvalidOperationException(Tr("could not be disabled."))
+        End If
+        Dim code = RunTool("sc.exe", "stop " & name, output)
+        ' 1062 means it was not running
+        Return Tr(If(code = 0 OrElse code = 1062, " disabled.", " disabled. It stops after a restart."))
+    End Function
+
+    ' Puts back the saved start type (manual if none was saved)
+    Private Function EnableService(name As String) As String
+        Dim mode = "demand"
+        Using backup = Registry.CurrentUser.OpenSubKey(ServiceBackupKey)
+            If backup IsNot Nothing Then mode = CStr(backup.GetValue(name, mode))
+        End Using
+        If mode <> "auto" AndAlso mode <> "delayed-auto" Then mode = "demand"
+
+        Dim output As String = ""
+        If RunTool("sc.exe", "config " & name & " start= " & mode, output) <> 0 Then
+            Throw New InvalidOperationException(Tr("could not be enabled."))
+        End If
+        If mode <> "demand" Then RunTool("sc.exe", "start " & name, output)
+        Return Tr(" enabled.")
+    End Function
 
     ' Runs a Windows tool without a window and returns its exit code
     Private Shared Function RunTool(tool As String, arguments As String, ByRef output As String) As Integer
@@ -1568,20 +1784,20 @@ Public Class Form1
     ' Offers to restart the app as administrator when needed
     Private Function RequireAdmin() As Boolean
         If IsAdmin() Then Return True
-        If Not Confirm("This needs administrator rights. Restart Simple PC Cleaner as administrator?") Then Return False
+        If Not Confirm(Tr("This needs administrator rights. Restart Simple PC Cleaner as administrator?")) Then Return False
         Try
             Process.Start(New ProcessStartInfo(Application.ExecutablePath) With {.UseShellExecute = True, .Verb = "runas"})
             exiting = True   ' this copy must close, not hide in the tray
             Close()
         Catch ex As Exception
-            AdvLog("Not restarted: " & ex.Message)
+            AdvLog(Tr("Not restarted: ") & ex.Message)
         End Try
         Return False
     End Function
 
     Private Function Confirm(question As String) As Boolean
         isBusy = True    ' no auto clean while the question is on screen
-        Dim answer = MessageBox.Show(question, "Confirm", MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
+        Dim answer = MessageBox.Show(question, Tr("Confirm"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning)
         isBusy = False
         Return answer = DialogResult.Yes
     End Function
@@ -1604,11 +1820,11 @@ Public Class Form1
             Dim count = Await Task.Run(Function() TrimProcesses())
             Await Task.Delay(1000)
             Dim freed = CLng(GetMemory().ullAvailPhys) - CLng(before)
-            Log(String.Format("{0} RAM ({1}): trimmed {2} processes, {3} more available now.",
-                              DateTime.Now.ToString("HH:mm"), reason, count, FormatSize(Math.Max(0L, freed))))
+            Log(String.Format(Tr("{0} RAM ({1}): trimmed {2} processes, {3} more available now."),
+                              DateTime.Now.ToString("HH:mm"), Tr(reason), count, FormatSize(Math.Max(0L, freed))))
             UpdateRam()
         Catch ex As Exception
-            Log("RAM cleaning failed: " & ex.Message)
+            Log(Tr("RAM cleaning failed: ") & ex.Message)
         Finally
             lastClean = DateTime.Now
             nextClean = lastClean.AddMinutes(autoEveryMinutes)   ' restart the countdown
@@ -1641,7 +1857,7 @@ Public Class Form1
     Private Sub UpdateRam()
         Dim m = GetMemory()
         Dim load = CInt(Math.Min(100UI, m.dwMemoryLoad))
-        lblRam.Text = String.Format("RAM in use" & Environment.NewLine & "{0} free of {1}",
+        lblRam.Text = String.Format(Tr("RAM in use") & Environment.NewLine & Tr("{0} free of {1}"),
                                     FormatSize(CLng(m.ullAvailPhys)), FormatSize(CLng(m.ullTotalPhys)))
 
         ' The tile is blue when normal, orange when high, red when very high
@@ -1684,46 +1900,46 @@ Public Class Form1
         Dim newFile = Application.ExecutablePath & ".new"
         Try
             DeleteQuietly(Application.ExecutablePath & ".old")   ' left by the last update
-            ShowUpdate("Checking for update...")
+            ShowUpdate(Tr("Checking for update..."))
             Dim json = Await Task.Run(Function() DownloadText(LatestApi))
             If json Is Nothing Then
-                ShowUpdate("No release has been published yet.")
+                ShowUpdate(Tr("No release has been published yet."))
                 Return
             End If
             Dim release = ReadRelease(json)
             Dim current = ParseVersion(Application.ProductVersion)
             If release.Number <= current Then
-                ShowUpdate("You have the latest version.")
+                ShowUpdate(Tr("You have the latest version."))
                 Return
             End If
             If release.Url Is Nothing Then
-                Throw New Exception("the new release has no file named " & UpdateFile & ".")
+                Throw New Exception(Tr("the new release has no file named ") & UpdateFile & ".")
             End If
 
-            ShowUpdate("Downloading the new version...")
+            ShowUpdate(Tr("Downloading the new version..."))
             Await Task.Run(Sub() DownloadFile(release.Url, newFile))
             CheckDownload(newFile, release, current)
 
             ' Never restart in the middle of a clean or while a question is open
             While isBusy
-                ShowUpdate("Update ready. Waiting for the current task to finish...")
+                ShowUpdate(Tr("Update ready. Waiting for the current task to finish..."))
                 Await Task.Delay(2000)
             End While
-            ShowUpdate("Installing the update...")
+            ShowUpdate(Tr("Installing the update..."))
             InstallUpdate(newFile)
         Catch ex As WebException
             Dim response = TryCast(ex.Response, HttpWebResponse)
             If response IsNot Nothing AndAlso response.StatusCode = HttpStatusCode.NotFound Then
-                ShowUpdate("No release has been published yet.")
+                ShowUpdate(Tr("No release has been published yet."))
             Else
-                ShowUpdate("Could not check for update: " & ex.Message)
+                ShowUpdate(Tr("Could not check for update: ") & ex.Message)
             End If
         Catch ex As UnauthorizedAccessException
             ' For example, the app is in Program Files
-            ShowUpdate("Administrator rights are needed to update.")
+            ShowUpdate(Tr("Administrator rights are needed to update."))
             If manual Then RequireAdmin()
         Catch ex As Exception
-            ShowUpdate("Update failed: " & ex.Message)
+            ShowUpdate(Tr("Update failed: ") & ex.Message)
         Finally
             DeleteQuietly(newFile)
             updating = False
@@ -1784,7 +2000,7 @@ Public Class Form1
     ' "v1.2", "1.2.0" and "1.2.0.0" all mean the same version
     Private Shared Function ParseVersion(text As String) As Version
         Dim found = Regex.Match(If(text, ""), "\d+(\.\d+){0,3}")
-        If Not found.Success Then Throw New Exception("no version number found.")
+        If Not found.Success Then Throw New Exception(Tr("no version number found."))
         Dim parts = found.Value.Split("."c).Select(Function(x) Integer.Parse(x)).ToList()
         While parts.Count < 4
             parts.Add(0)
@@ -1798,13 +2014,13 @@ Public Class Form1
             Using stream = IO.File.OpenRead(fileName), sha = SHA256.Create()
                 Dim hash = BitConverter.ToString(sha.ComputeHash(stream)).Replace("-", "")
                 If Not hash.Equals(release.Sha256, StringComparison.OrdinalIgnoreCase) Then
-                    Throw New Exception("the download is damaged.")
+                    Throw New Exception(Tr("the download is damaged."))
                 End If
             End Using
         End If
         ' Without this check a wrong version number would update again and again
         If ParseVersion(FileVersionInfo.GetVersionInfo(fileName).ProductVersion) <= current Then
-            Throw New Exception("the downloaded app does not have a higher version number.")
+            Throw New Exception(Tr("the downloaded app does not have a higher version number."))
         End If
     End Sub
 
@@ -1842,7 +2058,7 @@ Public Class Form1
         End If
         If args.Contains("/updated") AndAlso trayIcon IsNot Nothing Then
             trayIcon.ShowBalloonTip(5000, "Simple PC Cleaner",
-                                    "Updated to version " & Application.ProductVersion, ToolTipIcon.Info)
+                                    Tr("Updated to version ") & Application.ProductVersion, ToolTipIcon.Info)
         End If
     End Sub
 
@@ -1946,7 +2162,7 @@ Public Class Form1
     ' Draws the RAM % on the icon and updates the hover text
     Private Sub UpdateTray(load As Integer, m As MEMORYSTATUSEX, backColor As Color)
         If trayIcon Is Nothing Then Return
-        trayIcon.Text = String.Format("RAM {0}% - {1} free", load, FormatSize(CLng(m.ullAvailPhys)))
+        trayIcon.Text = String.Format(Tr("RAM {0}% - {1} free"), load, FormatSize(CLng(m.ullAvailPhys)))
         If load = trayLoad Then Return ' the number has not changed
 
         Dim size = SystemInformation.SmallIconSize
@@ -2009,7 +2225,7 @@ Public Class Form1
             Try
                 Process.Start(Application.ExecutablePath, restartArguments)
             Catch ex As Exception
-                MessageBox.Show("The update is installed. Please start Simple PC Cleaner again." &
+                MessageBox.Show(Tr("The update is installed. Please start Simple PC Cleaner again.") &
                                 Environment.NewLine & ex.Message, "Simple PC Cleaner")
             End Try
         End If
@@ -2030,14 +2246,14 @@ Public Class Form1
             Await CleanRam("timer")
         ElseIf autoAboveOn AndAlso GetMemory().dwMemoryLoad > autoAboveLimit AndAlso
                (DateTime.Now - lastClean).TotalSeconds >= AboveCooldownSeconds Then
-            Await CleanRam("above " & autoAboveLimit & "%")
+            Await CleanRam(Tr("above ") & autoAboveLimit & "%")
         End If
     End Sub
 
     Private Sub btnApply_Click(sender As Object, e As EventArgs) Handles btnApply.Click
         ApplySettings()
         Dim saved = SaveSettings()
-        lblStatus.Text = If(saved, "Saved. ", "Settings file not saved. ") & lblStatus.Text
+        lblStatus.Text = Tr(If(saved, "Saved. ", "Settings file not saved. ")) & lblStatus.Text
     End Sub
 
     ' The values on the Settings tab take effect only here
@@ -2054,10 +2270,10 @@ Public Class Form1
 
     Private Sub ShowStatus()
         Dim parts As New List(Of String)
-        If autoAboveOn Then parts.Add("cleans when RAM is above " & autoAboveLimit & "%")
-        If autoEveryOn Then parts.Add("next timed clean at " & nextClean.ToString("HH:mm:ss"))
-        lblStatus.Text = If(parts.Count = 0, "Auto clean is off.",
-                            "Auto clean: " & String.Join(", ", parts) & ".")
+        If autoAboveOn Then parts.Add(Tr("cleans when RAM is above ") & autoAboveLimit & "%")
+        If autoEveryOn Then parts.Add(Tr("next timed clean at ") & nextClean.ToString("HH:mm:ss"))
+        lblStatus.Text = If(parts.Count = 0, Tr("Auto clean is off."),
+                            Tr("Auto clean: ") & String.Join(", ", parts) & ".")
     End Sub
 
     ' ----- Settings (PCCleaner.ini) -----
@@ -2080,7 +2296,7 @@ Public Class Form1
             Dim newest = IniPaths.Where(Function(x) IO.File.Exists(x)).
                          OrderByDescending(Function(x) IO.File.GetLastWriteTime(x)).FirstOrDefault()
             If newest Is Nothing Then
-                Log("Settings file not found. Using the default settings.")
+                Log(Tr("Settings file not found. Using the default settings."))
             Else
                 For Each line In IO.File.ReadAllLines(newest)
                     Dim parts = line.Split({"="c}, 2)
@@ -2092,14 +2308,14 @@ Public Class Form1
             End If
         Catch ex As Exception
             values.Clear()
-            Log("Could not read the settings, using the defaults: " & ex.Message)
+            Log(Tr("Could not read the settings, using the defaults: ") & ex.Message)
         End Try
 
         UseSettings(values)
     End Sub
 
     Private Sub RestoreDefaults()
-        Log("Settings file was deleted. Default settings restored.")
+        Log(Tr("Settings file was deleted. Default settings restored."))
         UseSettings(New Dictionary(Of String, Integer))   ' empty = all defaults
         ApplySettings()
     End Sub
@@ -2113,6 +2329,9 @@ Public Class Form1
         chkStartup.Checked = ReadSetting(values, "StartWithWindows", 0) = 1
         cboClick.SelectedIndex = Math.Max(0, Math.Min(2, ReadSetting(values, "TrayClick", 1)))
         cboMiddle.SelectedIndex = Math.Max(0, Math.Min(2, ReadSetting(values, "TrayMiddleClick", 2)))
+        savedLanguage = If(ReadSetting(values, "Language", 0) = 1, 1, 0)
+        ' Nothing at startup: InitLanguage applies it once the window is built
+        If languageReady Then SetLanguage(savedLanguage)
         SaveSettings()
     End Sub
 
@@ -2131,7 +2350,8 @@ Public Class Form1
                      "EveryMinutes=" & CInt(numEvery.Value),
                      "StartWithWindows=" & If(chkStartup.Checked, 1, 0),
                      "TrayClick=" & cboClick.SelectedIndex,
-                     "TrayMiddleClick=" & cboMiddle.SelectedIndex}
+                     "TrayMiddleClick=" & cboMiddle.SelectedIndex,
+                     "Language=" & savedLanguage}
         iniFile = Nothing
         For Each target In IniPaths
             Try
@@ -2141,7 +2361,7 @@ Public Class Form1
                 If target = IniPaths(0) Then DeleteOldIni()
                 Return True
             Catch ex As Exception
-                Log("Could not save " & target & ": " & ex.Message)
+                Log(Tr("Could not save ") & target & ": " & ex.Message)
             End Try
         Next
         Return False
@@ -2152,7 +2372,7 @@ Public Class Form1
         Try
             If IO.File.Exists(IniPaths(1)) Then IO.File.Delete(IniPaths(1))
         Catch ex As Exception
-            Log("Could not remove the old settings file: " & ex.Message)
+            Log(Tr("Could not remove the old settings file: ") & ex.Message)
         End Try
     End Sub
 
@@ -2167,7 +2387,7 @@ Public Class Form1
                 End If
             End Using
         Catch ex As Exception
-            Log("Could not change the startup entry: " & ex.Message)
+            Log(Tr("Could not change the startup entry: ") & ex.Message)
         End Try
         Return WriteIni()
     End Function
@@ -2195,6 +2415,8 @@ Public Class Form1
         btnRegScan.Enabled = Not busy
         btnRegClean.Enabled = Not busy
         btnRegRestore.Enabled = Not busy
+        btnEnglish.Enabled = Not busy   ' no language change in the middle of a task
+        btnVietnamese.Enabled = Not busy
         UseWaitCursor = busy
     End Sub
 
@@ -2203,6 +2425,120 @@ Public Class Form1
         If txtLog.TextLength > 20000 Then txtLog.Clear()
         txtLog.AppendText(text & Environment.NewLine)
     End Sub
+
+    ' ----- Language -----
+
+    Private ReadOnly btnEnglish As New Button
+    Private ReadOnly btnVietnamese As New Button
+    Private ReadOnly fixedTexts As New Dictionary(Of Control, String)        ' English text of each control
+    Private ReadOnly menuTexts As New Dictionary(Of ToolStripItem, String)
+    Private savedLanguage As Integer     ' 0 = English, 1 = Vietnamese
+    Private languageReady As Boolean
+
+    ' Adds the switch to the top banner and remembers every English text
+    Private Sub InitLanguage(language As Integer)
+        CollectTexts(Me)
+        For Each item As ToolStripItem In trayIcon.ContextMenuStrip.Items
+            If Not TypeOf item Is ToolStripSeparator Then menuTexts(item) = item.Text
+        Next
+
+        Dim s = pnlTop.Width / 920.0F   ' follows the form's DPI scaling
+        Dim buttons = {btnEnglish, btnVietnamese}
+        Dim captions = {"EN", "VI"}
+        For i = 0 To 1
+            Dim index = i
+            With buttons(i)
+                .Text = captions(i)
+                .AccessibleName = If(i = 0, "English", "Tiếng Việt")
+                .FlatStyle = FlatStyle.Flat
+                .FlatAppearance.BorderSize = 0
+                .ForeColor = Color.White
+                .Font = New Font("Segoe UI", 9.0F, FontStyle.Bold)
+                .Cursor = Cursors.Hand
+                .Size = New Size(CInt(44 * s), CInt(28 * s))
+                .Location = New Point(pnlTop.Width - CInt((108 - 46 * i) * s), CInt(18 * s))
+            End With
+            AddHandler buttons(i).Click, Sub() ChooseLanguage(index)
+            pnlTop.Controls.Add(buttons(i))
+        Next
+        lblVersion.Left = btnEnglish.Left - lblVersion.Width - CInt(12 * s)
+        lblVersion.BringToFront()
+
+        languageReady = True
+        SetLanguage(language)
+    End Sub
+
+    ' Only texts with a translation are kept, so names and numbers are never touched
+    Private Sub CollectTexts(parent As Control)
+        For Each child As Control In parent.Controls
+            If HasTranslation(child.Text) Then fixedTexts(child) = child.Text
+            CollectTexts(child)
+        Next
+    End Sub
+
+    Private Sub ChooseLanguage(language As Integer)
+        If isBusy Then Return
+        SetLanguage(language)
+        SaveLanguage()
+    End Sub
+
+    Private Sub SetLanguage(language As Integer)
+        savedLanguage = language
+        Vietnamese = language = 1
+        btnEnglish.BackColor = If(Vietnamese, Theme.TabHover, Theme.Blue)
+        btnVietnamese.BackColor = If(Vietnamese, Theme.Blue, Theme.TabHover)
+
+        For Each pair In fixedTexts
+            pair.Key.Text = Tr(pair.Value)
+        Next
+        For Each pair In menuTexts
+            pair.Key.Text = Tr(pair.Value)
+        Next
+        lblVersion.Text = Tr("Version ") & Application.ProductVersion
+        lblAuthor.Text = Tr("Developer: ") & "onyx2843"
+
+        For Each list In {cboClick, cboMiddle}
+            Dim chosen = list.SelectedIndex
+            list.Items.Clear()
+            list.Items.AddRange(New Object() {Tr("Nothing"), Tr("Show/Hide"), Tr("Clean RAM")})
+            list.SelectedIndex = chosen
+        Next
+
+        ' Scan results are in the old language, so the items start again
+        For Each item In cleanGroups.SelectMany(Function(g) g.Items)
+            item.State.Text = Tr("Need Scan")
+        Next
+        For Each box In flpRegistry.Controls.OfType(Of SquareCheck)()
+            box.Text = RegLabel(DirectCast(box.Tag, RegEntry).Label)
+        Next
+        If flpStartup.Controls.Count > 0 Then LoadStartupList()
+        If flpServices.Controls.Count > 0 Then LoadServiceList()
+
+        lblUpdate.Text = ""
+        ShowStatus()
+        UpdateRam()
+        chkAbove.Invalidate()
+        chkEvery.Invalidate()
+        chkStartup.Invalidate()
+    End Sub
+
+    ' Changes only the language line, so settings not yet applied are not saved
+    Private Sub SaveLanguage()
+        If iniFile Is Nothing Then Return
+        Try
+            Dim lines = IO.File.ReadAllLines(iniFile).Where(Function(x) Not x.StartsWith("Language=")).ToList()
+            lines.Add("Language=" & savedLanguage)
+            IO.File.WriteAllLines(iniFile, lines)
+        Catch ex As Exception
+            Log(Tr("Could not save ") & iniFile & ": " & ex.Message)
+        End Try
+    End Sub
+
+    ' "Startup: name" keeps the name and translates the part before it
+    Private Shared Function RegLabel(label As String) As String
+        Dim cut = label.IndexOf(": ")
+        Return Tr(label.Substring(0, cut)) & label.Substring(cut)
+    End Function
 
     ' Adds the line to Logs\yyyy-MM-dd.log in the app's folder
     Private Shared Sub SaveLog(source As String, text As String)
